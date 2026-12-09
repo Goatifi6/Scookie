@@ -1,0 +1,4193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scookie.co — Small Batch Cookies</title>
+
+  <!-- Tailwind CSS CDN for responsive storefront & Y2K admin styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- React 18 & ReactDOM UMD Bundles -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <!-- Babel Standalone to compile JSX directly in the browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    /* Custom scrollbar polish & print isolation for Cashier receipts */
+    body {
+      margin: 0;
+      padding: 0;
+    }
+
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #cashier-printable-receipt,
+      #cashier-printable-receipt * {
+        visibility: visible;
+      }
+      #cashier-printable-receipt {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        border: none !important;
+        box-shadow: none !important;
+        background: white !important;
+        color: black !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // ==========================================
+    // INLINE SVG ICONS (Zero External Icon Dependencies)
+    // ==========================================
+    const IconBase = ({ size = 24, className = '', children, ...props }) => (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={className}
+        {...props}
+      >
+        {children}
+      </svg>
+    );
+
+    const Settings = (props) => (
+      <IconBase {...props}>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+      </IconBase>
+    );
+
+    const BarChart3 = (props) => (
+      <IconBase {...props}>
+        <path d="M3 3v18h18" />
+        <path d="M18 17V9" />
+        <path d="M13 17V5" />
+        <path d="M8 17v-3" />
+      </IconBase>
+    );
+
+    const PackageSearch = (props) => (
+      <IconBase {...props}>
+        <path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14" />
+        <path d="m7.5 4.27 9 5.15" />
+        <polyline points="3.29 7 12 12 20.71 7" />
+        <line x1="12" y1="22" x2="12" y2="12" />
+        <circle cx="18.5" cy="15.5" r="2.5" />
+        <path d="M20.27 17.27 22 19" />
+      </IconBase>
+    );
+
+    const ClipboardList = (props) => (
+      <IconBase {...props}>
+        <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+        <path d="M12 11h4" />
+        <path d="M12 16h4" />
+        <path d="M8 11h.01" />
+        <path d="M8 16h.01" />
+      </IconBase>
+    );
+
+    const Download = (props) => (
+      <IconBase {...props}>
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="7 10 12 15 17 10" />
+        <line x1="12" y1="15" x2="12" y2="3" />
+      </IconBase>
+    );
+
+    const Plus = (props) => (
+      <IconBase {...props}>
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </IconBase>
+    );
+
+    const Trash2 = (props) => (
+      <IconBase {...props}>
+        <polyline points="3 6 5 6 21 6" />
+        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+        <line x1="10" y1="11" x2="10" y2="17" />
+        <line x1="14" y1="11" x2="14" y2="17" />
+      </IconBase>
+    );
+
+    const LogOut = (props) => (
+      <IconBase {...props}>
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+        <polyline points="16 17 21 12 16 7" />
+        <line x1="21" y1="12" x2="9" y2="12" />
+      </IconBase>
+    );
+
+    const Star = ({ fill = 'none', ...props }) => (
+      <IconBase fill={fill} {...props}>
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+      </IconBase>
+    );
+
+    const Cookie = (props) => (
+      <IconBase {...props}>
+        <path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5" />
+        <path d="M8.5 8.5v.01" />
+        <path d="M16 15.5v.01" />
+        <path d="M12 12v.01" />
+        <path d="M11 17v.01" />
+        <path d="M7 14v.01" />
+      </IconBase>
+    );
+
+    const ShoppingCart = (props) => (
+      <IconBase {...props}>
+        <circle cx="9" cy="21" r="1" />
+        <circle cx="20" cy="21" r="1" />
+        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+      </IconBase>
+    );
+
+    const Receipt = (props) => (
+      <IconBase {...props}>
+        <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1Z" />
+        <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8" />
+        <path d="M12 17V7" />
+      </IconBase>
+    );
+
+    const Banknote = (props) => (
+      <IconBase {...props}>
+        <rect x="2" y="6" width="20" height="12" rx="2" />
+        <circle cx="12" cy="12" r="2" />
+        <path d="M6 12h.01M18 12h.01" />
+      </IconBase>
+    );
+
+    const Printer = (props) => (
+      <IconBase {...props}>
+        <polyline points="6 9 6 2 18 2 18 9" />
+        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+        <rect x="6" y="14" width="12" height="8" />
+      </IconBase>
+    );
+
+    const CheckSquare = (props) => (
+      <IconBase {...props}>
+        <polyline points="9 11 12 14 22 4" />
+        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+      </IconBase>
+    );
+
+    const Square = (props) => (
+      <IconBase {...props}>
+        <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+      </IconBase>
+    );
+
+    const Minus = (props) => (
+      <IconBase {...props}>
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </IconBase>
+    );
+
+    const Smartphone = (props) => (
+      <IconBase {...props}>
+        <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+        <line x1="12" y1="18" x2="12.01" y2="18" />
+      </IconBase>
+    );
+
+    const Tablet = (props) => (
+      <IconBase {...props}>
+        <rect x="4" y="2" width="16" height="20" rx="2" ry="2" />
+        <line x1="12" y1="18" x2="12.01" y2="18" />
+      </IconBase>
+    );
+
+    const QrCode = (props) => (
+      <IconBase {...props}>
+        <rect x="3" y="3" width="7" height="7" />
+        <rect x="14" y="3" width="7" height="7" />
+        <rect x="14" y="14" width="7" height="7" />
+        <rect x="3" y="14" width="7" height="7" />
+      </IconBase>
+    );
+
+    const Upload = (props) => (
+      <IconBase {...props}>
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="17 8 12 3 7 8" />
+        <line x1="12" y1="3" x2="12" y2="15" />
+      </IconBase>
+    );
+
+    const MessageSquare = (props) => (
+      <IconBase {...props}>
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </IconBase>
+    );
+
+    const X = (props) => (
+      <IconBase {...props}>
+        <line x1="18" y1="6" x2="6" y2="18" />
+        <line x1="6" y1="6" x2="18" y2="18" />
+      </IconBase>
+    );
+
+    const ChevronDown = (props) => (
+      <IconBase {...props}>
+        <polyline points="6 9 12 15 18 9" />
+      </IconBase>
+    );
+
+    const Check = (props) => (
+      <IconBase {...props}>
+        <polyline points="20 6 9 17 4 12" />
+      </IconBase>
+    );
+
+    // ==========================================
+    // INITIAL SEED DATA
+    // ==========================================
+    const DEFAULT_PRODUCTS = [
+      {
+        id: '1',
+        title: 'Classic Chocolate Chip',
+        description: 'Gooey on the inside, crispy on the edges. Our signature small-batch recipe.',
+        price: 125,
+        image: 'https://images.unsplash.com/photo-1499636136210-6f4ee915583e?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80',
+        addons: [
+          { id: 'a1', name: 'Extra Chocolate Chunks', price: 25 },
+          { id: 'a2', name: 'Sea Salt Flakes', price: 15 }
+        ]
+      },
+      {
+        id: '2',
+        title: 'Snickerdoodle',
+        description: 'Cinnamon-sugar coated perfection with a soft middle.',
+        price: 115,
+        image: 'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80',
+        addons: [{ id: 'a3', name: 'Vanilla Cream Drizzle', price: 20 }]
+      },
+      {
+        id: '3',
+        title: 'Oatmeal Raisin',
+        description: 'Chewy oats with plump, sweet raisins.',
+        price: 100,
+        image: 'https://images.unsplash.com/photo-1605335198889-4971c26b38c2?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80',
+        addons: [{ id: 'a4', name: 'Toasted Walnuts', price: 30 }]
+      },
+      {
+        id: '4',
+        title: 'Double Chocolate Fudge',
+        description: 'Rich cocoa dough with premium dark chocolate chunks.',
+        price: 150,
+        image: 'https://images.unsplash.com/photo-1590080874088-eec64895e423?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80',
+        addons: [
+          { id: 'a5', name: 'Marshmallow Stuffing', price: 30 },
+          { id: 'a6', name: 'Gift Ribbon Box', price: 35 }
+        ]
+      }
+    ];
+
+    const MOCK_REVIEWS = [
+      {
+        id: 1,
+        name: 'Sarah M.',
+        productId: '1',
+        productTitle: 'Classic Chocolate Chip',
+        rating: 5,
+        text: "Best chocolate chip cookies I've ever had! So gooey!",
+        orderId: 'ORD-1001',
+        orderSummary: '4x Classic Chocolate Chip'
+      },
+      {
+        id: 2,
+        name: 'John D.',
+        productId: '2',
+        productTitle: 'Snickerdoodle',
+        rating: 4,
+        text: 'Snickerdoodles were great, a bit too sweet for me though.',
+        orderId: '',
+        orderSummary: ''
+      },
+      {
+        id: 3,
+        name: 'Emily R.',
+        productId: '4',
+        productTitle: 'Double Chocolate Fudge',
+        rating: 5,
+        text: 'Ordered a dozen for a party, they were gone in minutes.',
+        orderId: 'ORD-1002',
+        orderSummary: '2x Classic Chocolate Chip, 2x Double Chocolate Fudge'
+      }
+    ];
+
+    const DEFAULT_ORDERS = [
+      {
+        id: 'ORD-1001',
+        date: new Date(Date.now() - 86400000 * 2).toISOString(),
+        items: [{ productId: '1', title: 'Classic Chocolate Chip', qty: 4, price: 125 }],
+        total: 500,
+        status: 'Completed'
+      },
+      {
+        id: 'ORD-1002',
+        date: new Date(Date.now() - 86400000).toISOString(),
+        items: [
+          { productId: '1', title: 'Classic Chocolate Chip', qty: 2, price: 125 },
+          { productId: '4', title: 'Double Chocolate Fudge', qty: 2, price: 150 }
+        ],
+        total: 550,
+        status: 'New Order'
+      }
+    ];
+
+    // ==========================================
+    // MAIN APPLICATION ROOT
+    // ==========================================
+    function App() {
+      const [hash, setHash] = useState(() => window.location.hash || '#storefront');
+      const [adminLoggedIn, setAdminLoggedIn] = useState(false);
+
+      // Core Persistent Application State
+      const [products, setProducts] = useState([]);
+      const [orders, setOrders] = useState([]);
+      const [reviews, setReviews] = useState([]);
+      const [cart, setCart] = useState([]);
+      const [gcashConfig, setGcashConfig] = useState({
+        qrImage: '',
+        accountName: 'Scookie.co Official GCash',
+        gcashNumber: ''
+      });
+      const [orderNotice, setOrderNotice] = useState('');
+      const [lastCustomerOrderId, setLastCustomerOrderId] = useState('');
+      const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
+      const isInitialized = useRef(false);
+
+      // Initialization & LocalStorage Synchronization
+      useEffect(() => {
+        document.title = 'Scookie.co — Small Batch Cookies';
+        const handleHashChange = () => setHash(window.location.hash || '#storefront');
+        window.addEventListener('hashchange', handleHashChange);
+
+        // Keyboard shortcut (Ctrl+Shift+M or Cmd+Shift+M) to toggle Manager Workspace
+        const handleKeyDown = (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
+            e.preventDefault();
+            const nextHash = window.location.hash === '#admin' ? '#storefront' : '#admin';
+            try {
+              window.location.hash = nextHash;
+            } catch (err) {
+              // Ignore hash restrictions in sandboxed environments
+            }
+            setHash(nextHash);
+            window.scrollTo(0, 0);
+          }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+
+        const loadData = () => {
+          try {
+            const savedProducts = localStorage.getItem('cookie_products');
+            const savedOrders = localStorage.getItem('cookie_orders');
+            const savedReviews = localStorage.getItem('scookie_reviews');
+            const savedGcash = localStorage.getItem('scookie_gcash_qr');
+            const savedAdmin =
+              localStorage.getItem('cookie_admin_logged_in') ||
+              sessionStorage.getItem('cookie_admin_logged_in');
+
+            if (savedProducts) setProducts(JSON.parse(savedProducts));
+            else setProducts(DEFAULT_PRODUCTS);
+
+            if (savedOrders) setOrders(JSON.parse(savedOrders));
+            else setOrders(DEFAULT_ORDERS);
+
+            if (savedReviews) setReviews(JSON.parse(savedReviews));
+            else setReviews(MOCK_REVIEWS);
+
+            if (savedGcash) {
+              const parsedGcash = JSON.parse(savedGcash);
+              setGcashConfig({
+                qrImage: parsedGcash.qrImage || '',
+                accountName:
+                  !parsedGcash.accountName || parsedGcash.accountName === 'scookie Official GCash'
+                    ? 'Scookie.co Official GCash'
+                    : parsedGcash.accountName,
+                gcashNumber: parsedGcash.gcashNumber || ''
+              });
+            }
+
+            setAdminLoggedIn(savedAdmin === 'true');
+          } catch (err) {
+            setProducts(DEFAULT_PRODUCTS);
+            setOrders(DEFAULT_ORDERS);
+            setReviews(MOCK_REVIEWS);
+          }
+          isInitialized.current = true;
+        };
+
+        loadData();
+        window.addEventListener('storage', loadData);
+
+        return () => {
+          window.removeEventListener('hashchange', handleHashChange);
+          window.removeEventListener('keydown', handleKeyDown);
+          window.removeEventListener('storage', loadData);
+        };
+      }, []);
+
+      useEffect(() => {
+        if (isInitialized.current) {
+          try {
+            localStorage.setItem('cookie_products', JSON.stringify(products));
+          } catch (e) {}
+        }
+      }, [products]);
+
+      useEffect(() => {
+        if (isInitialized.current) {
+          try {
+            localStorage.setItem('cookie_orders', JSON.stringify(orders));
+          } catch (e) {}
+        }
+      }, [orders]);
+
+      useEffect(() => {
+        if (isInitialized.current) {
+          try {
+            localStorage.setItem('scookie_gcash_qr', JSON.stringify(gcashConfig));
+          } catch (e) {}
+        }
+      }, [gcashConfig]);
+
+      useEffect(() => {
+        if (isInitialized.current) {
+          try {
+            localStorage.setItem('scookie_reviews', JSON.stringify(reviews));
+          } catch (e) {}
+        }
+      }, [reviews]);
+
+      // Route Navigation Helpers
+      const navigateToRoute = (e, targetHash) => {
+        const isEmbeddedPreview =
+          window.location.protocol === 'about:' ||
+          window.location.protocol === 'blob:' ||
+          window.location.protocol === 'file:' ||
+          window.self !== window.top;
+
+        if (isEmbeddedPreview) {
+          e.preventDefault();
+          try {
+            window.location.hash = targetHash;
+          } catch (err) {}
+          setHash(targetHash);
+          window.scrollTo(0, 0);
+        }
+      };
+
+      const openHiddenAdmin = () => {
+        try {
+          window.location.hash = '#admin';
+        } catch (err) {}
+        setHash('#admin');
+        window.scrollTo(0, 0);
+      };
+
+      // Authentication & Cart Actions
+      const handleAdminLogin = (password, stayLoggedIn) => {
+        if (password === 'admin') {
+          setAdminLoggedIn(true);
+          try {
+            if (stayLoggedIn) {
+              localStorage.setItem('cookie_admin_logged_in', 'true');
+            } else {
+              sessionStorage.setItem('cookie_admin_logged_in', 'true');
+            }
+          } catch (e) {}
+          return true;
+        }
+        return false;
+      };
+
+      const handleAdminLogout = () => {
+        setAdminLoggedIn(false);
+        try {
+          localStorage.removeItem('cookie_admin_logged_in');
+          sessionStorage.removeItem('cookie_admin_logged_in');
+        } catch (e) {}
+      };
+
+      const addToCart = (product, selectedAddons = []) => {
+        const sortedAddons = [...selectedAddons].sort((a, b) => a.id.localeCompare(b.id));
+        const addonKey = sortedAddons.map((a) => a.id).join(',');
+        const cartKey = `${product.id}::${addonKey}`;
+        const addonsTotal = sortedAddons.reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+        const unitPrice = product.price + addonsTotal;
+
+        setCart((prev) => {
+          const existing = prev.find((item) => (item.cartKey || item.productId) === cartKey);
+          if (existing) {
+            return prev.map((item) =>
+              (item.cartKey || item.productId) === cartKey ? { ...item, qty: item.qty + 1 } : item
+            );
+          }
+          return [
+            ...prev,
+            {
+              cartKey,
+              productId: product.id,
+              title: product.title,
+              basePrice: product.price,
+              addons: sortedAddons,
+              price: unitPrice,
+              qty: 1
+            }
+          ];
+        });
+      };
+
+      const removeFromCart = (cartKey) => {
+        setCart((prev) => prev.filter((item) => (item.cartKey || item.productId) !== cartKey));
+      };
+
+      const checkout = ({ paymentMethod = 'Cash', gcashRef = '' } = {}) => {
+        if (cart.length === 0) return;
+        const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+        const isGcash = paymentMethod === 'GCash';
+        const cleanRef = gcashRef.trim();
+        const newOrder = {
+          id: `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
+          date: new Date().toISOString(),
+          items: [...cart],
+          total,
+          status: 'New Order',
+          paymentMethod: isGcash ? 'GCash' : 'Cash',
+          gcashRef: isGcash ? cleanRef : '',
+          isPaid: false
+        };
+        setOrders([newOrder, ...orders]);
+        setLastCustomerOrderId(newOrder.id);
+        setCart([]);
+        setOrderNotice(
+          isGcash
+            ? `Order ${newOrder.id} placed via GCash QR!${cleanRef ? ` (Ref: ${cleanRef})` : ''} Please confirm at the counter.`
+            : `Order ${newOrder.id} placed! Please Proceed To Cashier to pay ₱${total.toFixed(2)} in cash.`
+        );
+        setTimeout(() => setOrderNotice(''), 7000);
+      };
+
+      const handleAddReview = (newReview) => {
+        setReviews((prev) => [newReview, ...prev]);
+      };
+
+      const isAdminRoute = hash === '#admin';
+
+      return (
+        <div
+          className={`min-h-screen font-sans ${
+            !isAdminRoute ? 'bg-[#f8f2e9] text-stone-800' : 'bg-[#008080]'
+          }`}
+        >
+          {!isAdminRoute ? (
+            <>
+              <header className="bg-[#4a2e15] text-[#f8f2e9] p-4 shadow-md sticky top-0 z-50">
+                <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Cookie size={32} className="text-[#e6cda3]" />
+                    <h1 className="text-2xl font-bold tracking-tight">Scookie.co</h1>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsFeedbackOpen(true)}
+                    className="bg-[#f8f2e9] hover:bg-[#e6cda3] text-[#4a2e15] font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-full shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Star size={15} className="text-[#8b5a2b] fill-[#8b5a2b]" />
+                    <span>Rate & Feedback</span>
+                  </button>
+                </div>
+              </header>
+
+              <main className="max-w-6xl mx-auto p-4 py-8 min-h-[85vh]">
+                <Storefront
+                  products={products}
+                  cart={cart}
+                  addToCart={addToCart}
+                  removeFromCart={removeFromCart}
+                  checkout={checkout}
+                  orderNotice={orderNotice}
+                  gcashConfig={gcashConfig}
+                  orders={orders}
+                  lastCustomerOrderId={lastCustomerOrderId}
+                  reviews={reviews}
+                  onAddReview={handleAddReview}
+                  isFeedbackOpen={isFeedbackOpen}
+                  setIsFeedbackOpen={setIsFeedbackOpen}
+                />
+              </main>
+
+              <footer className="py-6 text-center text-stone-500 text-xs select-none">
+                <span
+                  onClick={(e) => {
+                    if (e.detail === 3) openHiddenAdmin();
+                  }}
+                  className="cursor-default"
+                >
+                  © {new Date().getFullYear()} Scookie.co · Small Batch Cookies · Baked Fresh Daily
+                </span>
+              </footer>
+
+              {/* Quick Access Admin Button */}
+              <button
+                onClick={openHiddenAdmin}
+                className="fixed bottom-4 right-4 bg-stone-200/70 hover:bg-stone-300 text-stone-600 text-[10px] uppercase font-bold tracking-wider px-3 py-2 rounded-full shadow-sm backdrop-blur-sm transition-all z-50 flex items-center gap-1.5 cursor-pointer"
+                title="Open Manager Workspace"
+              >
+                <Settings size={12} /> Admin
+              </button>
+            </>
+          ) : (
+            <div className="p-4 md:p-8">
+              <div className="flex justify-between items-center mb-6 max-w-6xl mx-auto">
+                <h1 className="text-white text-2xl font-bold font-mono shadow-sm">
+                  Manager Workspace
+                </h1>
+                <a
+                  href="#storefront"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => navigateToRoute(e, '#storefront')}
+                  className="bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 px-3 py-1 font-bold text-black active:border-t-gray-800 active:border-l-gray-800 active:border-b-white active:border-r-white text-sm"
+                >
+                  OPEN STOREFRONT ↗
+                </a>
+              </div>
+              <main className="max-w-6xl mx-auto">
+                <ManagerView
+                  loggedIn={adminLoggedIn}
+                  onLogin={handleAdminLogin}
+                  onLogout={handleAdminLogout}
+                  products={products}
+                  setProducts={setProducts}
+                  orders={orders}
+                  setOrders={setOrders}
+                  reviews={reviews}
+                  gcashConfig={gcashConfig}
+                  setGcashConfig={setGcashConfig}
+                />
+              </main>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ==========================================
+    // STOREFRONT COMPONENTS
+    // ==========================================
+    function ProductCard({ product, addToCart, productReviews = [] }) {
+      const [selectedAddonIds, setSelectedAddonIds] = useState([]);
+      const [addonMenuOpen, setAddonMenuOpen] = useState(false);
+      const dropdownRef = useRef(null);
+      const availableAddons = product.addons || [];
+      const avgRating =
+        productReviews.length > 0
+          ? (
+              productReviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) /
+              productReviews.length
+            ).toFixed(1)
+          : null;
+
+      useEffect(() => {
+        if (!addonMenuOpen) return;
+        const handleClickOutside = (event) => {
+          if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+            setAddonMenuOpen(false);
+          }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        document.addEventListener('touchstart', handleClickOutside);
+        return () => {
+          document.removeEventListener('mousedown', handleClickOutside);
+          document.removeEventListener('touchstart', handleClickOutside);
+        };
+      }, [addonMenuOpen]);
+
+      const toggleAddon = (addonId) => {
+        setSelectedAddonIds((prev) =>
+          prev.includes(addonId) ? prev.filter((id) => id !== addonId) : [...prev, addonId]
+        );
+      };
+
+      const chosenAddons = availableAddons.filter((a) => selectedAddonIds.includes(a.id));
+      const addonsTotal = chosenAddons.reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+      const displayPrice = product.price + addonsTotal;
+
+      const handleAdd = () => {
+        addToCart(product, chosenAddons);
+        setSelectedAddonIds([]);
+        setAddonMenuOpen(false);
+      };
+
+      const dropdownSummaryLabel =
+        chosenAddons.length === 0
+          ? 'Select add-ons (optional)'
+          : chosenAddons.length === 1
+          ? `${chosenAddons[0].name} (+₱${Number(chosenAddons[0].price).toFixed(2)})`
+          : `${chosenAddons.length} add-ons (+₱${addonsTotal.toFixed(2)})`;
+
+      return (
+        <div className="bg-white rounded-2xl shadow-sm border border-[#e6cda3] hover:shadow-md transition-shadow flex flex-col">
+          <img
+            src={product.image}
+            alt={product.title}
+            className="w-full h-48 object-cover rounded-t-2xl"
+          />
+          <div className="p-4 flex flex-col flex-1">
+            <div className="flex justify-between items-start mb-1">
+              <h3 className="font-bold text-lg leading-tight">{product.title}</h3>
+              <span className="font-semibold text-[#8b5a2b] shrink-0 ml-2">
+                ₱{displayPrice.toFixed(2)}
+              </span>
+            </div>
+            {avgRating && (
+              <div className="flex items-center gap-1 text-xs text-amber-700 font-medium mb-2">
+                <Star size={12} className="fill-amber-500 text-amber-500" />
+                <span>{avgRating}</span>
+                <span className="text-stone-400">({productReviews.length})</span>
+              </div>
+            )}
+            <p className="text-stone-500 text-sm mb-4 flex-1">{product.description}</p>
+
+            {availableAddons.length > 0 && (
+              <div ref={dropdownRef} className="mb-4 pt-3 border-t border-[#f1e4ce] relative">
+                <label className="block text-xs font-semibold uppercase tracking-wide text-stone-500 mb-1.5">
+                  Add-ons
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setAddonMenuOpen((prev) => !prev)}
+                  aria-expanded={addonMenuOpen}
+                  className={`w-full flex items-center justify-between gap-2 text-xs px-3 py-2.5 rounded-xl border transition-colors cursor-pointer ${
+                    chosenAddons.length > 0
+                      ? 'bg-[#f8f2e9] border-[#8b5a2b] text-[#4a2e15] font-semibold'
+                      : 'bg-stone-50/80 border-stone-200 text-stone-600 hover:border-[#e6cda3]'
+                  }`}
+                >
+                  <span className="truncate">{dropdownSummaryLabel}</span>
+                  <ChevronDown
+                    size={15}
+                    className={`text-[#8b5a2b] shrink-0 transition-transform duration-150 ${
+                      addonMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {addonMenuOpen && (
+                  <div className="absolute left-0 right-0 mt-1.5 bg-white border border-[#e6cda3] rounded-xl shadow-lg z-20 p-1.5 flex flex-col gap-1">
+                    {availableAddons.map((addon) => {
+                      const checked = selectedAddonIds.includes(addon.id);
+                      return (
+                        <button
+                          key={addon.id}
+                          type="button"
+                          onClick={() => toggleAddon(addon.id)}
+                          className={`w-full flex items-center justify-between text-xs px-2.5 py-2 rounded-lg transition-colors text-left cursor-pointer ${
+                            checked
+                              ? 'bg-[#f8f2e9] text-[#4a2e15] font-semibold'
+                              : 'hover:bg-stone-50 text-stone-700'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <span
+                              className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                                checked
+                                  ? 'bg-[#8b5a2b] border-[#8b5a2b] text-white'
+                                  : 'border-stone-300 bg-white'
+                              }`}
+                            >
+                              {checked && <Check size={11} strokeWidth={3} />}
+                            </span>
+                            <span>{addon.name}</span>
+                          </span>
+                          <span className="text-[#8b5a2b] font-semibold shrink-0 ml-2">
+                            +₱{Number(addon.price).toFixed(2)}
+                          </span>
+                        </button>
+                      );
+                    })}
+
+                    {chosenAddons.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedAddonIds([])}
+                        className="mt-0.5 pt-1.5 border-t border-stone-100 text-[11px] text-stone-400 hover:text-stone-600 text-center py-1 cursor-pointer"
+                      >
+                        Clear selected add-ons
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <button
+              onClick={handleAdd}
+              className="w-full bg-[#8b5a2b] hover:bg-[#6b4423] text-white font-medium py-2 rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Plus size={18} /> Add to Box
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    function FeedbackModal({
+      isOpen,
+      onClose,
+      products,
+      orders,
+      defaultOrderId,
+      onSubmitReview
+    }) {
+      const [reviewType, setReviewType] = useState('general');
+      const [selectedProductId, setSelectedProductId] = useState('general');
+      const [rating, setRating] = useState(5);
+      const [hoveredRating, setHoveredRating] = useState(0);
+      const [customerName, setCustomerName] = useState('');
+      const [feedbackText, setFeedbackText] = useState('');
+      const [submittedNotice, setSubmittedNotice] = useState('');
+
+      const justPlacedOrder = defaultOrderId
+        ? orders.find((o) => o.id === defaultOrderId) || null
+        : null;
+
+      useEffect(() => {
+        if (!isOpen) return;
+
+        if (justPlacedOrder) {
+          setReviewType('order');
+          const firstOrderProdId =
+            justPlacedOrder.items && justPlacedOrder.items[0]
+              ? justPlacedOrder.items[0].productId
+              : '';
+          const validProd = products.find((p) => p.id === firstOrderProdId);
+          setSelectedProductId(validProd ? validProd.id : 'entire-order');
+        } else {
+          setReviewType('general');
+          setSelectedProductId('general');
+        }
+
+        setRating(5);
+        setHoveredRating(0);
+        setSubmittedNotice('');
+      }, [isOpen, defaultOrderId, products]);
+
+      if (!isOpen) return null;
+
+      const activeOrder = reviewType === 'order' ? justPlacedOrder : null;
+      const orderProductIds = new Set(
+        (activeOrder?.items || []).map((item) => item.productId)
+      );
+
+      const orderProductsList = products.filter((p) => orderProductIds.has(p.id));
+      const availableProducts =
+        reviewType === 'order' && orderProductsList.length > 0 ? orderProductsList : products;
+
+      const chosenProduct = products.find((p) => p.id === selectedProductId) || null;
+
+      const formatOrderItemsSummary = (ord) => {
+        if (!ord || !ord.items || ord.items.length === 0) return '';
+        return ord.items
+          .map(
+            (i) =>
+              `${i.qty}x ${i.title}${
+                i.addons && i.addons.length > 0
+                  ? ` (+${i.addons.map((a) => a.name).join(', ')})`
+                  : ''
+              }`
+          )
+          .join(', ');
+      };
+
+      const handleSwitchReviewType = (nextType) => {
+        if (nextType === 'order' && !justPlacedOrder) return;
+        setReviewType(nextType);
+        setSubmittedNotice('');
+
+        if (nextType === 'order' && justPlacedOrder) {
+          const firstOrderProdId =
+            justPlacedOrder.items && justPlacedOrder.items[0]
+              ? justPlacedOrder.items[0].productId
+              : '';
+          const validProd = products.find((p) => p.id === firstOrderProdId);
+          setSelectedProductId(validProd ? validProd.id : 'entire-order');
+        } else {
+          setSelectedProductId('general');
+        }
+      };
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+
+        const isOrderReview = reviewType === 'order' && activeOrder;
+        const orderSummary = isOrderReview ? formatOrderItemsSummary(activeOrder) : '';
+
+        let resolvedProductId = 'general';
+        let resolvedProductTitle = '';
+
+        if (chosenProduct) {
+          resolvedProductId = chosenProduct.id;
+          resolvedProductTitle = chosenProduct.title;
+        } else if (isOrderReview) {
+          resolvedProductId = 'entire-order';
+          resolvedProductTitle = `Order ${activeOrder.id}`;
+        }
+
+        const targetLabel = chosenProduct
+          ? chosenProduct.title
+          : isOrderReview
+          ? `Order ${activeOrder.id}`
+          : 'Scookie.co';
+
+        const newReview = {
+          id: Date.now(),
+          name: customerName.trim() || 'Cookie Lover',
+          productId: resolvedProductId,
+          productTitle: resolvedProductTitle,
+          rating,
+          text: feedbackText.trim() || `Rated ${targetLabel} ${rating}/5 stars!`,
+          orderId: isOrderReview ? activeOrder.id : '',
+          orderSummary,
+          date: new Date().toISOString()
+        };
+
+        onSubmitReview(newReview);
+        setFeedbackText('');
+        setSubmittedNotice(`Thank you! Your ${rating}-star review for ${targetLabel} was sent.`);
+      };
+
+      const ratingLabels = {
+        1: '1 - Needs Work',
+        2: '2 - Fair',
+        3: '3 - Good',
+        4: '4 - Great',
+        5: '5 - Crave-Worthy!'
+      };
+
+      return (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={onClose}
+        >
+          <div
+            className="bg-white border border-[#e6cda3] rounded-2xl shadow-xl max-w-md w-full overflow-hidden text-stone-800"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="bg-[#4a2e15] text-[#f8f2e9] px-5 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <MessageSquare size={20} className="text-[#e6cda3]" />
+                <div>
+                  <h3 className="font-bold text-base leading-tight">Rate & Send Feedback</h3>
+                  {activeOrder ? (
+                    <p className="text-[11px] text-[#e6cda3] mt-0.5 truncate max-w-[270px]">
+                      Order {activeOrder.id} · {formatOrderItemsSummary(activeOrder)}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-[#e6cda3]/80 mt-0.5">
+                      General store & cookie feedback
+                    </p>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="text-[#e6cda3] hover:text-white p-1 rounded-lg cursor-pointer"
+                aria-label="Close feedback modal"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4">
+              {submittedNotice && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium flex flex-col gap-1">
+                  <span>{submittedNotice}</span>
+                  <span className="text-[11px] text-emerald-700">
+                    You can leave another rating below or close this window.
+                  </span>
+                </div>
+              )}
+
+              {/* Review Type Selector */}
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wide text-stone-500 mb-1.5">
+                  What Are You Reviewing?
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={!justPlacedOrder}
+                    onClick={() => handleSwitchReviewType('order')}
+                    className={`p-2.5 rounded-xl border text-left transition-all flex flex-col gap-0.5 ${
+                      !justPlacedOrder
+                        ? 'bg-stone-100 border-stone-200 text-stone-400 cursor-not-allowed'
+                        : reviewType === 'order'
+                        ? 'bg-[#f8f2e9] border-[#8b5a2b] ring-1 ring-[#8b5a2b] text-[#4a2e15] cursor-pointer'
+                        : 'bg-stone-50/70 border-stone-200 text-stone-600 hover:border-[#e6cda3] cursor-pointer'
+                    }`}
+                  >
+                    <span className="font-bold text-xs">
+                      {justPlacedOrder ? `Order ${justPlacedOrder.id}` : 'Your Recent Order'}
+                    </span>
+                    <span className="text-[10px] leading-tight opacity-80">
+                      {justPlacedOrder ? 'Order you just placed' : 'Place an order first'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchReviewType('general')}
+                    className={`p-2.5 rounded-xl border text-left transition-all flex flex-col gap-0.5 cursor-pointer ${
+                      reviewType === 'general'
+                        ? 'bg-[#f8f2e9] border-[#8b5a2b] ring-1 ring-[#8b5a2b] text-[#4a2e15]'
+                        : 'bg-stone-50/70 border-stone-200 text-stone-600 hover:border-[#e6cda3]'
+                    }`}
+                  >
+                    <span className="font-bold text-xs">General Review</span>
+                    <span className="text-[10px] leading-tight text-stone-500">
+                      No order required
+                    </span>
+                  </button>
+                </div>
+
+                {activeOrder && (
+                  <p className="text-[11px] text-stone-500 mt-1.5 px-1 leading-snug">
+                    Order{' '}
+                    <span className="font-mono font-semibold text-stone-700">{activeOrder.id}</span>:{' '}
+                    {formatOrderItemsSummary(activeOrder)}
+                  </p>
+                )}
+              </div>
+
+              {/* Select Specific Product or General/Entire Order */}
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wide text-stone-500 mb-1">
+                  {reviewType === 'order'
+                    ? 'Cookie From Your Order'
+                    : 'Cookie or Overall Experience'}
+                </label>
+                <select
+                  value={selectedProductId}
+                  onChange={(e) => setSelectedProductId(e.target.value)}
+                  className="w-full px-3 py-2 text-sm bg-white border border-[#e6cda3] rounded-xl focus:outline-none focus:border-[#8b5a2b] font-medium"
+                >
+                  {reviewType === 'order' ? (
+                    <>
+                      {availableProducts.map((prod) => (
+                        <option key={prod.id} value={prod.id}>
+                          {prod.title}
+                        </option>
+                      ))}
+                      <option value="entire-order">Entire Order ({activeOrder?.id})</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="general">General Experience / Overall Store</option>
+                      {availableProducts.map((prod) => (
+                        <option key={prod.id} value={prod.id}>
+                          {prod.title}
+                        </option>
+                      ))}
+                    </>
+                  )}
+                </select>
+              </div>
+
+              {/* Star Rating */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                    Rating
+                  </label>
+                  <span className="text-xs font-semibold text-[#8b5a2b]">
+                    {ratingLabels[hoveredRating || rating]}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 bg-[#f8f2e9] border border-[#e6cda3] rounded-xl px-3 py-2.5 justify-center">
+                  {[1, 2, 3, 4, 5].map((starValue) => {
+                    const active = starValue <= (hoveredRating || rating);
+                    return (
+                      <button
+                        key={starValue}
+                        type="button"
+                        onMouseEnter={() => setHoveredRating(starValue)}
+                        onMouseLeave={() => setHoveredRating(0)}
+                        onClick={() => setRating(starValue)}
+                        className="p-1 transition-transform hover:scale-110 cursor-pointer"
+                        aria-label={`Rate ${starValue} out of 5 stars`}
+                      >
+                        <Star
+                          size={28}
+                          className={
+                            active
+                              ? 'fill-amber-400 text-amber-500'
+                              : 'text-stone-300 hover:text-amber-300'
+                          }
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Customer Name */}
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wide text-stone-500 mb-1">
+                  Your Name
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Jamie L."
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  className="w-full px-3 py-2 text-sm bg-white border border-[#e6cda3] rounded-xl focus:outline-none focus:border-[#8b5a2b]"
+                />
+              </div>
+
+              {/* Feedback Message */}
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wide text-stone-500 mb-1">
+                  Your Feedback
+                </label>
+                <textarea
+                  rows="3"
+                  required
+                  placeholder="Share what you loved about the cookies, service, or your order..."
+                  value={feedbackText}
+                  onChange={(e) => setFeedbackText(e.target.value)}
+                  className="w-full px-3 py-2 text-sm bg-white border border-[#e6cda3] rounded-xl focus:outline-none focus:border-[#8b5a2b]"
+                />
+              </div>
+
+              {/* Actions */}
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-stone-600 hover:bg-stone-100 cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  className="bg-[#8b5a2b] hover:bg-[#6b4423] text-white font-bold text-xs px-5 py-2.5 rounded-xl transition-colors shadow-sm cursor-pointer"
+                >
+                  Submit Feedback
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    function Storefront({
+      products,
+      cart,
+      addToCart,
+      removeFromCart,
+      checkout,
+      orderNotice,
+      gcashConfig,
+      orders,
+      lastCustomerOrderId,
+      reviews,
+      onAddReview,
+      isFeedbackOpen,
+      setIsFeedbackOpen
+    }) {
+      const [paymentMethod, setPaymentMethod] = useState('Cash');
+      const [gcashRef, setGcashRef] = useState('');
+      const [copiedNumber, setCopiedNumber] = useState(false);
+      const cartTotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+
+      const handleCopyGcashNumber = (num) => {
+        if (!num) return;
+        const el = document.createElement('textarea');
+        el.value = num;
+        el.setAttribute('readonly', '');
+        el.style.position = 'absolute';
+        el.style.left = '-9999px';
+        document.body.appendChild(el);
+        el.select();
+        try {
+          document.execCommand('copy');
+          setCopiedNumber(true);
+          setTimeout(() => setCopiedNumber(false), 2000);
+        } catch (err) {}
+        document.body.removeChild(el);
+      };
+
+      const handleCheckoutSubmit = () => {
+        checkout({ paymentMethod, gcashRef });
+        setGcashRef('');
+        setPaymentMethod('Cash');
+      };
+
+      return (
+        <div className="flex flex-col lg:flex-row gap-8">
+          {/* Product Grid & Customer Reviews */}
+          <div className="flex-1">
+            <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
+              <div>
+                <h2 className="text-3xl font-bold text-[#4a2e15] mb-1">Small Batch Cookies</h2>
+                <p className="text-stone-600">Handcrafted with crisp edges and soft middles.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsFeedbackOpen(true)}
+                className="bg-white hover:bg-[#f3e6d3] text-[#4a2e15] border border-[#e6cda3] font-semibold text-xs px-4 py-2.5 rounded-xl shadow-sm transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                <MessageSquare size={15} className="text-[#8b5a2b]" />
+                <span>Rate Products & Send Feedback</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+              {products.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  addToCart={addToCart}
+                  productReviews={reviews.filter((r) => r.productId === product.id)}
+                />
+              ))}
+            </div>
+
+            {/* Customer Feedback & Product Ratings Feed */}
+            <div className="mt-12 pt-8 border-t border-[#e6cda3]">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h3 className="text-xl font-bold text-[#4a2e15]">Customer Ratings & Feedback</h3>
+                  <p className="text-xs text-stone-500">
+                    Verified reviews from cookie lovers & recent orders
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsFeedbackOpen(true)}
+                  className="text-xs font-semibold text-[#8b5a2b] hover:text-[#4a2e15] underline cursor-pointer"
+                >
+                  + Write a review
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {reviews.map((rev) => (
+                  <div
+                    key={rev.id}
+                    className="bg-white rounded-2xl border border-[#e6cda3] p-4 shadow-sm flex flex-col justify-between gap-2"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="font-bold text-sm text-[#4a2e15]">{rev.name}</span>
+                        <div className="flex items-center gap-0.5 text-amber-500">
+                          {Array.from({ length: rev.rating }).map((_, idx) => (
+                            <Star key={idx} size={13} className="fill-amber-400 text-amber-500" />
+                          ))}
+                        </div>
+                      </div>
+
+                      {rev.productTitle && (
+                        <span className="inline-block text-[11px] font-semibold bg-[#f8f2e9] text-[#8b5a2b] border border-[#e6cda3] px-2 py-0.5 rounded-full mb-2">
+                          {rev.productTitle}
+                        </span>
+                      )}
+
+                      <p className="text-stone-600 text-sm leading-relaxed">{rev.text}</p>
+                    </div>
+
+                    {rev.orderId || rev.orderSummary ? (
+                      <p className="text-[11px] text-stone-400 pt-2 border-t border-stone-100">
+                        {rev.orderId ? `Order ${rev.orderId}` : 'Order'}
+                        {rev.orderSummary ? ` · ${rev.orderSummary}` : ''}
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-stone-400 pt-2 border-t border-stone-100">
+                        General Review
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Cart Sidebar */}
+          <div className="w-full lg:w-96 shrink-0">
+            <div className="bg-white rounded-2xl shadow-sm border border-[#e6cda3] p-6 sticky top-24">
+              <div className="flex items-center gap-2 mb-6 text-[#4a2e15] border-b border-[#e6cda3] pb-4">
+                <ShoppingCart size={24} />
+                <h2 className="text-xl font-bold">Your Box</h2>
+              </div>
+
+              {orderNotice && (
+                <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-medium text-center flex flex-col items-center gap-2">
+                  <span>{orderNotice}</span>
+                  {lastCustomerOrderId && (
+                    <button
+                      type="button"
+                      onClick={() => setIsFeedbackOpen(true)}
+                      className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Star size={13} className="fill-amber-300 text-amber-300" />
+                      <span>Rate Order {lastCustomerOrderId}</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {cart.length === 0 ? (
+                <p className="text-stone-400 text-center py-8">Your cookie box is empty.</p>
+              ) : (
+                <div className="flex flex-col gap-4">
+                  {cart.map((item) => {
+                    const itemKey = item.cartKey || item.productId;
+                    return (
+                      <div key={itemKey} className="flex justify-between items-start text-sm gap-2">
+                        <div className="flex-1">
+                          <p className="font-medium">{item.title}</p>
+                          {item.addons && item.addons.length > 0 && (
+                            <p className="text-xs text-[#8b5a2b]">
+                              + {item.addons.map((a) => a.name).join(', ')}
+                            </p>
+                          )}
+                          <p className="text-stone-500">
+                            {item.qty} x ₱{item.price.toFixed(2)}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="font-semibold">
+                            ₱{(item.qty * item.price).toFixed(2)}
+                          </span>
+                          <button
+                            onClick={() => removeFromCart(itemKey)}
+                            className="text-red-400 hover:text-red-600 cursor-pointer"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  <div className="border-t border-[#e6cda3] pt-4 mt-2">
+                    <div className="flex justify-between items-center mb-4 text-lg font-bold">
+                      <span>Total:</span>
+                      <span className="text-[#8b5a2b]">₱{cartTotal.toFixed(2)}</span>
+                    </div>
+
+                    {/* Payment Method Selection */}
+                    <div className="mb-4">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2">
+                        Payment Method
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setPaymentMethod('Cash')}
+                          className={`p-3 rounded-xl border text-left transition-all flex flex-col gap-1 cursor-pointer ${
+                            paymentMethod === 'Cash'
+                              ? 'bg-[#f8f2e9] border-[#8b5a2b] ring-1 ring-[#8b5a2b] text-[#4a2e15]'
+                              : 'bg-stone-50/70 border-stone-200 text-stone-600 hover:border-[#e6cda3]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5 font-bold text-xs">
+                            <Banknote size={16} className="text-[#8b5a2b] shrink-0" />
+                            <span>Pay at Counter</span>
+                          </div>
+                          <span className="text-[11px] text-stone-500 leading-tight">
+                            Cash upon pickup
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setPaymentMethod('GCash')}
+                          className={`p-3 rounded-xl border text-left transition-all flex flex-col gap-1 cursor-pointer ${
+                            paymentMethod === 'GCash'
+                              ? 'bg-[#eef6ff] border-[#007DFE] ring-1 ring-[#007DFE] text-[#004a99]'
+                              : 'bg-stone-50/70 border-stone-200 text-stone-600 hover:border-[#99caff]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5 font-bold text-xs">
+                            <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#007DFE] text-white text-[10px] font-black shrink-0">
+                              G
+                            </span>
+                            <span>GCash</span>
+                          </div>
+                          <span className="text-[11px] text-stone-500 leading-tight">
+                            Scan QR code
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Cash Counter Instructions */}
+                    {paymentMethod === 'Cash' && (
+                      <div className="mb-4 p-3.5 rounded-xl bg-[#f8f2e9] border border-[#8b5a2b]/40 text-center text-[#4a2e15]">
+                        <p className="font-bold text-sm tracking-tight text-[#4a2e15]">
+                          Please Proceed To Cashier
+                        </p>
+                        <p className="text-xs text-stone-600 mt-1">
+                          Present your Order ID at the <strong>Scookie.co</strong> counter and pay{' '}
+                          <span className="font-bold text-[#8b5a2b]">
+                            ₱{cartTotal.toFixed(2)}
+                          </span>{' '}
+                          in cash.
+                        </p>
+                      </div>
+                    )}
+
+                    {/* GCash QR Code Payment Panel */}
+                    {paymentMethod === 'GCash' && (
+                      <div className="mb-4 p-3.5 rounded-xl bg-[#eef6ff] border border-[#b8daff] text-center">
+                        <div className="flex items-center justify-center gap-1.5 text-[#0057b8] font-bold text-xs mb-2">
+                          <span>Scan to Pay via GCash</span>
+                        </div>
+
+                        <div className="bg-white p-3 rounded-xl border border-[#cce4ff] inline-block shadow-sm mb-2">
+                          {gcashConfig?.qrImage ? (
+                            <img
+                              src={gcashConfig.qrImage}
+                              alt="Scookie.co GCash QR Code"
+                              className="w-48 max-h-56 object-contain mx-auto rounded-lg"
+                            />
+                          ) : (
+                            <svg
+                              viewBox="0 0 120 120"
+                              className="w-40 h-40 mx-auto"
+                              role="img"
+                              aria-label="Scookie.co GCash QR Code"
+                            >
+                              <rect width="120" height="120" fill="#ffffff" />
+                              <rect
+                                x="8"
+                                y="8"
+                                width="28"
+                                height="28"
+                                rx="3"
+                                fill="none"
+                                stroke="#007DFE"
+                                strokeWidth="4"
+                              />
+                              <rect x="15" y="15" width="14" height="14" rx="1.5" fill="#007DFE" />
+                              <rect
+                                x="84"
+                                y="8"
+                                width="28"
+                                height="28"
+                                rx="3"
+                                fill="none"
+                                stroke="#007DFE"
+                                strokeWidth="4"
+                              />
+                              <rect x="91" y="15" width="14" height="14" rx="1.5" fill="#007DFE" />
+                              <rect
+                                x="8"
+                                y="84"
+                                width="28"
+                                height="28"
+                                rx="3"
+                                fill="none"
+                                stroke="#007DFE"
+                                strokeWidth="4"
+                              />
+                              <rect x="15" y="91" width="14" height="14" rx="1.5" fill="#007DFE" />
+
+                              <g fill="#0f2942">
+                                <rect x="44" y="10" width="6" height="6" />
+                                <rect x="56" y="10" width="6" height="6" />
+                                <rect x="68" y="10" width="6" height="6" />
+                                <rect x="44" y="22" width="12" height="6" />
+                                <rect x="68" y="22" width="6" height="6" />
+                                <rect x="50" y="34" width="6" height="6" />
+                                <rect x="62" y="34" width="12" height="6" />
+
+                                <rect x="10" y="44" width="6" height="6" />
+                                <rect x="22" y="44" width="12" height="6" />
+                                <rect x="10" y="56" width="12" height="6" />
+                                <rect x="28" y="56" width="6" height="12" />
+                                <rect x="10" y="68" width="6" height="6" />
+                                <rect x="22" y="74" width="12" height="6" />
+
+                                <rect x="86" y="44" width="12" height="6" />
+                                <rect x="104" y="44" width="6" height="12" />
+                                <rect x="86" y="56" width="6" height="6" />
+                                <rect x="92" y="68" width="12" height="6" />
+                                <rect x="86" y="74" width="6" height="6" />
+
+                                <rect x="44" y="84" width="6" height="12" />
+                                <rect x="56" y="84" width="12" height="6" />
+                                <rect x="74" y="84" width="6" height="6" />
+                                <rect x="50" y="102" width="12" height="6" />
+                                <rect x="68" y="96" width="6" height="12" />
+                                <rect x="84" y="96" width="12" height="6" />
+                                <rect x="102" y="90" width="8" height="8" />
+                                <rect x="84" y="106" width="6" height="6" />
+                                <rect x="98" y="106" width="12" height="6" />
+                              </g>
+
+                              <circle cx="60" cy="60" r="14" fill="#007DFE" />
+                              <text
+                                x="60"
+                                y="65"
+                                textAnchor="middle"
+                                fill="#ffffff"
+                                fontSize="15"
+                                fontWeight="bold"
+                                fontFamily="sans-serif"
+                              >
+                                G
+                              </text>
+                            </svg>
+                          )}
+                        </div>
+
+                        <p className="text-xs font-bold text-stone-800">
+                          {gcashConfig?.accountName || 'Scookie.co Official GCash'}
+                        </p>
+                        {gcashConfig?.gcashNumber && (
+                          <div className="mt-1 mb-1 inline-flex items-center gap-1.5 bg-white border border-[#cce4ff] px-2.5 py-1 rounded-lg">
+                            <span className="text-xs font-mono font-bold text-[#0057b8]">
+                              {gcashConfig.gcashNumber}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyGcashNumber(gcashConfig.gcashNumber)}
+                              className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#eef6ff] hover:bg-[#d9ecff] text-[#0057b8] cursor-pointer"
+                            >
+                              {copiedNumber ? 'Copied!' : 'Copy'}
+                            </button>
+                          </div>
+                        )}
+                        <p className="text-[11px] text-stone-500 mb-2">
+                          Send exact amount:{' '}
+                          <strong className="text-[#0057b8]">₱{cartTotal.toFixed(2)}</strong>
+                        </p>
+
+                        <div className="text-left">
+                          <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                            GCash Reference No. (Optional)
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 0012 345 678901"
+                            value={gcashRef}
+                            onChange={(e) => setGcashRef(e.target.value)}
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#b8daff] rounded-lg focus:outline-none focus:border-[#007DFE]"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <button
+                      onClick={handleCheckoutSubmit}
+                      className={`w-full text-white font-bold py-3 rounded-xl transition-colors shadow-sm cursor-pointer ${
+                        paymentMethod === 'GCash'
+                          ? 'bg-[#007DFE] hover:bg-[#0066d6]'
+                          : 'bg-[#2c4c3b] hover:bg-[#1a2f24]'
+                      }`}
+                    >
+                      {paymentMethod === 'GCash'
+                        ? "I've Paid via GCash · Place Order"
+                        : 'Place Order · Pay at Counter'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Customer Product Rating & Feedback Modal */}
+          <FeedbackModal
+            isOpen={isFeedbackOpen}
+            onClose={() => setIsFeedbackOpen(false)}
+            products={products}
+            orders={orders}
+            defaultOrderId={lastCustomerOrderId}
+            onSubmitReview={onAddReview}
+          />
+        </div>
+      );
+    }
+
+    // ==========================================
+    // MANAGER COMPONENTS (Y2K Aesthetic)
+    // ==========================================
+    function ManagerView({
+      loggedIn,
+      onLogin,
+      onLogout,
+      products,
+      setProducts,
+      orders,
+      setOrders,
+      reviews,
+      gcashConfig,
+      setGcashConfig
+    }) {
+      const [activeTab, setActiveTab] = useState('analytics');
+
+      if (!loggedIn) {
+        return <ManagerLogin onLogin={onLogin} />;
+      }
+
+      const windowClass =
+        'bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 font-sans text-black shadow-md';
+      const buttonClass =
+        'bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 px-3 py-1 active:border-t-gray-800 active:border-l-gray-800 active:border-b-white active:border-r-white flex items-center gap-2 cursor-pointer';
+      const pressedButtonClass =
+        'bg-[#d4d0c8] border-2 border-t-gray-800 border-l-gray-800 border-b-white border-r-white px-3 py-1 flex items-center gap-2 cursor-pointer';
+
+      return (
+        <div className={`flex flex-col md:flex-row min-h-[70vh] gap-4 ${windowClass} p-1`}>
+          {/* Manager Sidebar */}
+          <div className="w-full md:w-48 flex flex-col gap-2 p-2 border-2 border-t-gray-800 border-l-gray-800 border-b-white border-r-white bg-[#c0c0c0]">
+            <h2 className="text-sm font-bold border-b border-gray-500 pb-1 mb-2">Manager.exe</h2>
+
+            <button
+              onClick={() => setActiveTab('analytics')}
+              className={activeTab === 'analytics' ? pressedButtonClass : buttonClass}
+            >
+              <BarChart3 size={16} /> Analytics
+            </button>
+            <button
+              onClick={() => setActiveTab('cashier')}
+              className={activeTab === 'cashier' ? pressedButtonClass : buttonClass}
+            >
+              <Receipt size={16} /> Cashier
+            </button>
+            <button
+              onClick={() => setActiveTab('products')}
+              className={activeTab === 'products' ? pressedButtonClass : buttonClass}
+            >
+              <PackageSearch size={16} /> Products
+            </button>
+            <button
+              onClick={() => setActiveTab('orders')}
+              className={activeTab === 'orders' ? pressedButtonClass : buttonClass}
+            >
+              <ClipboardList size={16} /> Orders
+            </button>
+            <button
+              onClick={() => setActiveTab('gcash')}
+              className={activeTab === 'gcash' ? pressedButtonClass : buttonClass}
+            >
+              <QrCode size={16} /> GCash QR
+            </button>
+
+            <div className="mt-auto pt-4">
+              <button onClick={onLogout} className={buttonClass + ' w-full'}>
+                <LogOut size={16} /> Log Off
+              </button>
+            </div>
+          </div>
+
+          {/* Manager Content Area */}
+          <div className="flex-1 border-2 border-t-gray-800 border-l-gray-800 border-b-white border-r-white bg-white p-4 overflow-y-auto">
+            {activeTab === 'analytics' && <AnalyticsTab orders={orders} reviews={reviews} />}
+            {activeTab === 'cashier' && (
+              <CashierTab orders={orders} setOrders={setOrders} products={products} />
+            )}
+            {activeTab === 'products' && (
+              <ProductsTab products={products} setProducts={setProducts} />
+            )}
+            {activeTab === 'orders' && <OrdersTab orders={orders} setOrders={setOrders} />}
+            {activeTab === 'gcash' && (
+              <GcashQrTab gcashConfig={gcashConfig} setGcashConfig={setGcashConfig} />
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    function GcashQrTab({ gcashConfig, setGcashConfig }) {
+      const [accountName, setAccountName] = useState(
+        gcashConfig?.accountName || 'Scookie.co Official GCash'
+      );
+      const [gcashNumber, setGcashNumber] = useState(gcashConfig?.gcashNumber || '');
+      const [qrImage, setQrImage] = useState(gcashConfig?.qrImage || '');
+      const [notice, setNotice] = useState('');
+
+      useEffect(() => {
+        setAccountName(gcashConfig?.accountName || 'Scookie.co Official GCash');
+        setGcashNumber(gcashConfig?.gcashNumber || '');
+        setQrImage(gcashConfig?.qrImage || '');
+      }, [gcashConfig]);
+
+      const showNotice = (msg) => {
+        setNotice(msg);
+        setTimeout(() => setNotice(''), 3500);
+      };
+
+      const handleQrUpload = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const nextImage = reader.result;
+          setQrImage(nextImage);
+          setGcashConfig({
+            accountName: accountName.trim() || 'Scookie.co Official GCash',
+            gcashNumber: gcashNumber.trim(),
+            qrImage: nextImage
+          });
+          showNotice('GCash QR screenshot uploaded and live on storefront!');
+        };
+        reader.readAsDataURL(file);
+      };
+
+      const handleSaveDetails = (e) => {
+        e.preventDefault();
+        setGcashConfig({
+          accountName: accountName.trim() || 'Scookie.co Official GCash',
+          gcashNumber: gcashNumber.trim(),
+          qrImage
+        });
+        showNotice('GCash settings saved!');
+      };
+
+      const handleRemoveQr = () => {
+        setQrImage('');
+        setGcashConfig({
+          accountName: accountName.trim() || 'Scookie.co Official GCash',
+          gcashNumber: gcashNumber.trim(),
+          qrImage: ''
+        });
+        showNotice('Uploaded QR removed. Storefront reverted to default QR.');
+      };
+
+      const panelClass =
+        'bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 p-4';
+      const insetClass =
+        'bg-white border-2 border-t-gray-800 border-l-gray-800 border-b-white border-r-white p-3';
+      const buttonClass =
+        'bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 px-3 py-1.5 active:border-t-gray-800 active:border-l-gray-800 active:border-b-white active:border-r-white text-xs flex items-center gap-1.5 cursor-pointer';
+      const inputClass =
+        'bg-white border-2 border-t-gray-800 border-l-gray-800 border-b-white border-r-white px-2 py-1.5 w-full focus:outline-none text-sm';
+
+      return (
+        <div className="font-sans text-sm">
+          <div className="flex flex-wrap justify-between items-center gap-2 mb-4 border-b border-gray-400 pb-2">
+            <div className="flex items-center gap-2">
+              <QrCode size={20} />
+              <h2 className="text-xl font-bold">GCash QR Payment Settings</h2>
+            </div>
+            {notice && (
+              <span className="bg-[#000080] text-white px-2.5 py-1 text-xs font-bold">
+                {notice}
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <form onSubmit={handleSaveDetails} className={panelClass + ' flex flex-col gap-4'}>
+              <h3 className="font-bold border-b border-gray-500 pb-1">
+                Upload GCash QR Screenshot
+              </h3>
+
+              <div>
+                <label className="block text-xs font-bold mb-1">
+                  1. Select GCash QR Screenshot:
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleQrUpload}
+                  className="block w-full text-xs file:mr-3 file:py-1.5 file:px-3 file:border-2 file:border-t-white file:border-l-white file:border-b-gray-800 file:border-r-gray-800 file:bg-[#c0c0c0] file:text-black file:font-bold hover:file:bg-[#d4d0c8] cursor-pointer"
+                />
+                <p className="text-[11px] text-gray-600 mt-1">
+                  Upload a cropped screenshot of your GCash QR code (PNG or JPG). It updates the
+                  storefront immediately.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold mb-1">
+                  2. Displayed GCash Account Name:
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Scookie.co Official GCash"
+                  value={accountName}
+                  onChange={(e) => setAccountName(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold mb-1">
+                  3. GCash Mobile Number (Optional):
+                </label>
+                <input
+                  type="tel"
+                  placeholder="e.g. 0917 123 4567"
+                  value={gcashNumber}
+                  onChange={(e) => setGcashNumber(e.target.value)}
+                  className={inputClass + ' font-mono'}
+                />
+                <p className="text-[11px] text-gray-600 mt-1">
+                  Displayed below your QR code at checkout with a Copy button for mobile customers.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-2">
+                <button type="submit" className={buttonClass + ' font-bold'}>
+                  <Upload size={14} /> Save Settings
+                </button>
+                {qrImage && (
+                  <button
+                    type="button"
+                    onClick={handleRemoveQr}
+                    className={buttonClass + ' text-red-700 font-bold'}
+                  >
+                    <Trash2 size={14} /> Remove QR Screenshot
+                  </button>
+                )}
+              </div>
+            </form>
+
+            <div className={panelClass + ' flex flex-col items-center justify-center text-center'}>
+              <h3 className="font-bold border-b border-gray-500 pb-1 mb-3 w-full text-left">
+                Customer Checkout Preview
+              </h3>
+              <div className={insetClass + ' w-full max-w-xs flex flex-col items-center py-5'}>
+                <span className="text-xs font-bold text-[#0057b8] mb-2">
+                  Scan to Pay via GCash
+                </span>
+                {qrImage ? (
+                  <img
+                    src={qrImage}
+                    alt="Uploaded GCash QR Preview"
+                    className="w-48 max-h-56 object-contain border border-gray-300 p-1 bg-white mb-2"
+                  />
+                ) : (
+                  <div className="w-44 h-44 border-2 border-dashed border-gray-400 flex flex-col items-center justify-center p-4 text-gray-500 mb-2">
+                    <QrCode size={36} className="mb-1 text-gray-400" />
+                    <span className="text-[11px]">
+                      No custom QR uploaded yet (using default placeholder QR)
+                    </span>
+                  </div>
+                )}
+                <p className="text-xs font-bold text-black mt-1">
+                  {accountName || 'Scookie.co Official GCash'}
+                </p>
+                {gcashNumber && (
+                  <p className="text-xs font-mono font-bold text-[#0057b8] mt-0.5">{gcashNumber}</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function ProductsTab({ products, setProducts }) {
+      const [editingId, setEditingId] = useState(null);
+      const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+      const [formData, setFormData] = useState({
+        title: '',
+        description: '',
+        price: '',
+        image: '',
+        addons: []
+      });
+      const [isAdding, setIsAdding] = useState(false);
+
+      const startEdit = (product) => {
+        setEditingId(product.id);
+        setConfirmDeleteId(null);
+        setFormData({
+          title: product.title,
+          description: product.description,
+          price: product.price,
+          image: product.image,
+          addons: product.addons ? product.addons.map((a) => ({ ...a })) : []
+        });
+        setIsAdding(false);
+      };
+
+      const startAdd = () => {
+        setEditingId(null);
+        setConfirmDeleteId(null);
+        setFormData({ title: '', description: '', price: '', image: '', addons: [] });
+        setIsAdding(true);
+      };
+
+      const cancelEdit = () => {
+        setEditingId(null);
+        setIsAdding(false);
+      };
+
+      const addAddonField = () => {
+        setFormData((prev) => ({
+          ...prev,
+          addons: [
+            ...(prev.addons || []),
+            {
+              id: `addon-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              name: '',
+              price: ''
+            }
+          ]
+        }));
+      };
+
+      const updateAddonField = (index, field, value) => {
+        setFormData((prev) => ({
+          ...prev,
+          addons: prev.addons.map((addon, idx) =>
+            idx === index ? { ...addon, [field]: value } : addon
+          )
+        }));
+      };
+
+      const removeAddonField = (index) => {
+        setFormData((prev) => ({
+          ...prev,
+          addons: prev.addons.filter((_, idx) => idx !== index)
+        }));
+      };
+
+      const saveProduct = (e) => {
+        e.preventDefault();
+        const cleanedAddons = (formData.addons || [])
+          .filter((a) => a.name.trim() !== '')
+          .map((a) => ({
+            id: a.id || `addon-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: a.name.trim(),
+            price: parseFloat(a.price) || 0
+          }));
+
+        const newProduct = {
+          ...formData,
+          id: editingId || Date.now().toString(),
+          price: parseFloat(formData.price) || 0,
+          addons: cleanedAddons
+        };
+
+        if (editingId) {
+          setProducts(products.map((p) => (p.id === editingId ? newProduct : p)));
+        } else {
+          setProducts([...products, newProduct]);
+        }
+        cancelEdit();
+      };
+
+      const deleteProduct = (id) => {
+        setProducts(products.filter((p) => p.id !== id));
+        setConfirmDeleteId(null);
+      };
+
+      const buttonClass =
+        'bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 px-3 py-1 active:border-t-gray-800 active:border-l-gray-800 active:border-b-white active:border-r-white text-xs flex items-center gap-1 cursor-pointer';
+      const inputClass =
+        'bg-white border-2 border-t-gray-800 border-l-gray-800 border-b-white border-r-white px-2 py-1 w-full focus:outline-none text-sm';
+      const tableHeaderClass =
+        'bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 p-1 text-left font-normal text-xs';
+
+      return (
+        <div className="font-sans text-sm">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-xl font-bold">Manage Products</h2>
+            {!isAdding && !editingId && (
+              <button onClick={startAdd} className={buttonClass}>
+                <Plus size={14} /> Add Product
+              </button>
+            )}
+          </div>
+
+          {(isAdding || editingId) && (
+            <form
+              onSubmit={saveProduct}
+              className="bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 p-4 mb-6"
+            >
+              <h3 className="font-bold mb-3 border-b border-gray-400 pb-1">
+                {isAdding ? 'Add New Product' : 'Edit Product'}
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div>
+                  <label className="block text-xs mb-1">Title:</label>
+                  <input
+                    required
+                    type="text"
+                    value={formData.title}
+                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs mb-1">Price (₱):</label>
+                  <input
+                    required
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={formData.price}
+                    onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-xs mb-1">Description:</label>
+                  <textarea
+                    required
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                    className={inputClass}
+                    rows="2"
+                  ></textarea>
+                </div>
+                <div className="md:col-span-2">
+                  <div className="flex justify-between items-center mb-1">
+                    <label className="block text-xs font-bold">Product Add-ons (Optional):</label>
+                    <button type="button" onClick={addAddonField} className={buttonClass}>
+                      <Plus size={12} /> Add Option
+                    </button>
+                  </div>
+                  <div className="bg-white border-2 border-t-gray-800 border-l-gray-800 border-b-white border-r-white p-2 flex flex-col gap-2">
+                    {!formData.addons || formData.addons.length === 0 ? (
+                      <p className="text-xs text-gray-500">
+                        No add-ons configured. Click "Add Option" to let customers customize this
+                        cookie.
+                      </p>
+                    ) : (
+                      formData.addons.map((addon, idx) => (
+                        <div
+                          key={addon.id || idx}
+                          className="flex flex-col sm:flex-row gap-2 items-center"
+                        >
+                          <input
+                            type="text"
+                            placeholder="Add-on name (e.g. Extra Chocolate Chips)"
+                            value={addon.name}
+                            onChange={(e) => updateAddonField(idx, 'name', e.target.value)}
+                            className={inputClass + ' flex-1'}
+                          />
+                          <div className="flex items-center gap-2 w-full sm:w-auto">
+                            <span className="text-xs">+₱</span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              placeholder="0.00"
+                              value={addon.price}
+                              onChange={(e) => updateAddonField(idx, 'price', e.target.value)}
+                              className={inputClass + ' w-24'}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeAddonField(idx)}
+                              className={buttonClass + ' text-red-700 font-bold'}
+                              title="Remove Add-on"
+                            >
+                              X
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-xs mb-1">Product Image:</label>
+                  <div className="flex items-start gap-4">
+                    <div className="flex-1">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          const file = e.target.files[0];
+                          if (file) {
+                            const reader = new FileReader();
+                            reader.onloadend = () =>
+                              setFormData({ ...formData, image: reader.result });
+                            reader.readAsDataURL(file);
+                          }
+                        }}
+                        className="block w-full text-xs file:mr-4 file:py-1 file:px-3 file:border-2 file:border-t-white file:border-l-white file:border-b-gray-800 file:border-r-gray-800 file:bg-[#c0c0c0] file:text-black hover:file:bg-[#d4d0c8]"
+                      />
+                      <p className="text-[10px] text-gray-600 mt-1">
+                        Select an image to convert and save to local storage.
+                      </p>
+                    </div>
+                    {formData.image && (
+                      <img
+                        src={formData.image}
+                        alt="Preview"
+                        className="w-16 h-16 object-cover border-2 border-gray-500"
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="submit" className={buttonClass}>
+                  Save
+                </button>
+                <button type="button" onClick={cancelEdit} className={buttonClass}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="bg-white border-2 border-t-gray-800 border-l-gray-800 border-b-white border-r-white overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr>
+                  <th className={tableHeaderClass}>Product</th>
+                  <th className={tableHeaderClass + ' hidden md:table-cell'}>Description</th>
+                  <th className={tableHeaderClass}>Price</th>
+                  <th className={tableHeaderClass}>Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-300">
+                {products.map((product) => (
+                  <tr key={product.id} className="hover:bg-blue-100 hover:text-black">
+                    <td className="p-2 border-r border-gray-300">
+                      <div className="flex items-center gap-2">
+                        <img
+                          src={product.image}
+                          alt={product.title}
+                          className="w-8 h-8 object-cover border border-gray-400 shrink-0"
+                        />
+                        <div>
+                          <div>{product.title}</div>
+                          {product.addons && product.addons.length > 0 && (
+                            <div className="text-[11px] text-gray-600">
+                              Add-ons:{' '}
+                              {product.addons
+                                .map((a) => `${a.name} (+₱${Number(a.price).toFixed(2)})`)
+                                .join(', ')}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="p-2 border-r border-gray-300 hidden md:table-cell w-1/2">
+                      {product.description}
+                    </td>
+                    <td className="p-2 border-r border-gray-300">₱{product.price.toFixed(2)}</td>
+                    <td className="p-2">
+                      <div className="flex gap-1">
+                        <button
+                          onClick={() => startEdit(product)}
+                          className={buttonClass}
+                          title="Edit"
+                        >
+                          Edit
+                        </button>
+                        {confirmDeleteId === product.id ? (
+                          <>
+                            <button
+                              onClick={() => deleteProduct(product.id)}
+                              className={buttonClass + ' text-red-700 font-bold'}
+                              title="Confirm Delete"
+                            >
+                              Sure?
+                            </button>
+                            <button
+                              onClick={() => setConfirmDeleteId(null)}
+                              className={buttonClass}
+                              title="Cancel"
+                            >
+                              No
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            onClick={() => setConfirmDeleteId(product.id)}
+                            className={buttonClass}
+                            title="Delete"
+                          >
+                            Del
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    }
+
+    // ==========================================
+    // CASHIER POS & PDF RECEIPT TAB
+    // ==========================================
+    function generateReceiptPDF(order, tenderedAmount) {
+      const escapePdfText = (str) =>
+        String(str)
+          .replace(/\\/g, '\\\\')
+          .replace(/\(/g, '\\(')
+          .replace(/\)/g, '\\)')
+          .replace(/[^\x20-\x7E]/g, '');
+
+      const isDone = (order.status || 'New Order') === 'Completed';
+      const isGcash = order.paymentMethod === 'GCash';
+      const tendered = Number(tenderedAmount) || 0;
+      const change = Math.max(0, tendered - order.total);
+      const dateStr = new Date(order.date).toLocaleString();
+
+      const lines = [
+        { text: 'SCOOKIE.CO - SMALL BATCH COOKIES', bold: true },
+        {
+          text: isGcash ? 'Official GCash Order Receipt' : 'Official Cash Register Receipt',
+          bold: false
+        },
+        { text: '----------------------------------------', bold: false },
+        { text: `Order ID : ${order.id}`, bold: true },
+        { text: `Date     : ${dateStr}`, bold: false },
+        { text: `Payment  : ${isGcash ? 'GCASH' : 'CASH'}`, bold: false }
+      ];
+
+      if (isGcash && order.gcashRef) {
+        lines.push({ text: `GCash Ref: ${order.gcashRef}`, bold: false });
+      }
+
+      lines.push(
+        {
+          text: `Status   : ${
+            isDone
+              ? 'DONE (COMPLETED)'
+              : 'NOT DONE (' + (order.status || 'New Order').toUpperCase() + ')'
+          }`,
+          bold: true
+        },
+        { text: '----------------------------------------', bold: false },
+        { text: 'ITEMS:', bold: true }
+      );
+
+      if (!order.items || order.items.length === 0) {
+        lines.push({ text: '  (No items)', bold: false });
+      } else {
+        order.items.forEach((item) => {
+          const lineTotal = (item.qty * item.price).toFixed(2);
+          lines.push({
+            text: `${item.qty}x ${item.title} - PHP ${lineTotal}`,
+            bold: false
+          });
+          if (item.addons && item.addons.length > 0) {
+            lines.push({
+              text: `   + ${item.addons.map((a) => a.name).join(', ')}`,
+              bold: false
+            });
+          }
+        });
+      }
+
+      lines.push(
+        { text: '----------------------------------------', bold: false },
+        { text: `TOTAL DUE     : PHP ${order.total.toFixed(2)}`, bold: true }
+      );
+
+      if (isGcash) {
+        lines.push({
+          text: `GCASH STATUS  : ${order.isPaid ? 'CONFIRMED PAID' : 'PENDING CONFIRMATION'}`,
+          bold: true
+        });
+      } else {
+        lines.push(
+          { text: `CASH TENDERED : PHP ${tendered.toFixed(2)}`, bold: false },
+          { text: `CHANGE DUE    : PHP ${change.toFixed(2)}`, bold: true }
+        );
+      }
+
+      lines.push(
+        { text: '----------------------------------------', bold: false },
+        { text: 'Thank you for choosing Scookie.co!', bold: false }
+      );
+
+      const pageWidth = 310;
+      const lineHeight = 14;
+      const topMargin = 28;
+      const pageHeight = Math.max(360, topMargin * 2 + lines.length * lineHeight);
+
+      let contentStream = 'BT\n';
+      let currentY = pageHeight - topMargin;
+      lines.forEach((line) => {
+        const fontRef = line.bold ? '/F2' : '/F1';
+        contentStream += `${fontRef} 9.5 Tf\n`;
+        contentStream += `1 0 0 1 18 ${currentY} Tm\n`;
+        contentStream += `(${escapePdfText(line.text)}) Tj\n`;
+        currentY -= lineHeight;
+      });
+      contentStream += 'ET\n';
+
+      const objects = [
+        '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+        '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+        `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>\nendobj\n`,
+        `4 0 obj\n<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`,
+        '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n',
+        '6 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>\nendobj\n'
+      ];
+
+      let pdf = '%PDF-1.4\n';
+      const offsets = [0];
+      objects.forEach((obj) => {
+        offsets.push(pdf.length);
+        pdf += obj;
+      });
+
+      const xrefStart = pdf.length;
+      pdf += `xref\n0 ${objects.length + 1}\n`;
+      pdf += '0000000000 65535 f \n';
+      for (let i = 1; i <= objects.length; i++) {
+        pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+      }
+      pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
+
+      const blob = new Blob([pdf], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `scookie-receipt-${order.id}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function CashierTab({ orders, setOrders, products }) {
+      const [posMode, setPosMode] = useState(() =>
+        typeof window !== 'undefined' && window.innerWidth < 768 ? 'phone' : 'ipad'
+      );
+      const [phoneStep, setPhoneStep] = useState('order');
+      const [selectedOrderId, setSelectedOrderId] = useState(() =>
+        orders[0] ? orders[0].id : null
+      );
+      const [filterMode, setFilterMode] = useState('ALL');
+      const [cashTendered, setCashTendered] = useState('');
+      const [selectedProductId, setSelectedProductId] = useState(() =>
+        products[0] ? products[0].id : ''
+      );
+      const [selectedAddonIds, setSelectedAddonIds] = useState([]);
+      const [cashierNotice, setCashierNotice] = useState('');
+
+      useEffect(() => {
+        if (orders.length === 0) {
+          setSelectedOrderId(null);
+          return;
+        }
+        const exists = orders.some((o) => o.id === selectedOrderId);
+        if (!exists) {
+          setSelectedOrderId(orders[0].id);
+        }
+      }, [orders, selectedOrderId]);
+
+      useEffect(() => {
+        if (products.length > 0 && !products.some((p) => p.id === selectedProductId)) {
+          setSelectedProductId(products[0].id);
+          setSelectedAddonIds([]);
+        }
+      }, [products, selectedProductId]);
+
+      const activeOrder = orders.find((o) => o.id === selectedOrderId) || null;
+
+      useEffect(() => {
+        if (activeOrder) {
+          setCashTendered(
+            activeOrder.cashTendered !== undefined && activeOrder.cashTendered !== null
+              ? String(activeOrder.cashTendered)
+              : ''
+          );
+        } else {
+          setCashTendered('');
+        }
+      }, [selectedOrderId]);
+
+      const showNotice = (msg) => {
+        setCashierNotice(msg);
+        setTimeout(() => setCashierNotice(''), 3500);
+      };
+
+      const createNewCashOrder = () => {
+        const newOrder = {
+          id: `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
+          date: new Date().toISOString(),
+          items: [],
+          total: 0,
+          status: 'New Order',
+          paymentMethod: 'Cash',
+          cashTendered: 0,
+          isPaid: false
+        };
+        setOrders([newOrder, ...orders]);
+        setSelectedOrderId(newOrder.id);
+        setCashTendered('');
+        setPhoneStep('order');
+        showNotice(`Created new cash order ${newOrder.id}`);
+      };
+
+      const updateOrder = (orderId, updater) => {
+        setOrders((prev) =>
+          prev.map((o) => {
+            if (o.id !== orderId) return o;
+            const updated = updater(o);
+            const recalculatedTotal = (updated.items || []).reduce(
+              (sum, item) => sum + item.price * item.qty,
+              0
+            );
+            return {
+              ...updated,
+              total: recalculatedTotal
+            };
+          })
+        );
+      };
+
+      const toggleOrderDone = (order) => {
+        const isCurrentlyDone = (order.status || 'New Order') === 'Completed';
+        const nextStatus = isCurrentlyDone ? 'New Order' : 'Completed';
+        updateOrder(order.id, (o) => ({ ...o, status: nextStatus }));
+        showNotice(
+          nextStatus === 'Completed'
+            ? `${order.id} marked as DONE.`
+            : `${order.id} marked as NOT DONE.`
+        );
+      };
+
+      const setOrderStatusDirect = (orderId, newStatus) => {
+        updateOrder(orderId, (o) => ({ ...o, status: newStatus }));
+      };
+
+      const addProductWithAddonsToOrder = (product, addonsList = []) => {
+        if (!activeOrder || !product) return;
+
+        const chosenAddons = [...addonsList].sort((a, b) => a.id.localeCompare(b.id));
+        const addonKey = chosenAddons.map((a) => a.id).join(',');
+        const cartKey = `${product.id}::${addonKey}`;
+        const addonsTotal = chosenAddons.reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+        const unitPrice = product.price + addonsTotal;
+
+        updateOrder(activeOrder.id, (o) => {
+          const existingIdx = o.items.findIndex(
+            (item) => (item.cartKey || `${item.productId}::`) === cartKey
+          );
+          let nextItems;
+          if (existingIdx > -1) {
+            nextItems = o.items.map((item, idx) =>
+              idx === existingIdx ? { ...item, qty: item.qty + 1 } : item
+            );
+          } else {
+            nextItems = [
+              ...o.items,
+              {
+                cartKey,
+                productId: product.id,
+                title: product.title,
+                basePrice: product.price,
+                addons: chosenAddons,
+                price: unitPrice,
+                qty: 1
+              }
+            ];
+          }
+          return { ...o, items: nextItems };
+        });
+
+        showNotice(`Added ${product.title} to ${activeOrder.id}`);
+      };
+
+      const handleAddItemToOrder = () => {
+        if (!activeOrder || !selectedProductId) return;
+        const product = products.find((p) => p.id === selectedProductId);
+        if (!product) return;
+
+        const chosenAddons = (product.addons || []).filter((a) =>
+          selectedAddonIds.includes(a.id)
+        );
+        addProductWithAddonsToOrder(product, chosenAddons);
+        setSelectedAddonIds([]);
+      };
+
+      const updateItemQty = (itemIndex, delta) => {
+        if (!activeOrder) return;
+        updateOrder(activeOrder.id, (o) => {
+          const nextItems = o.items
+            .map((item, idx) => (idx === itemIndex ? { ...item, qty: item.qty + delta } : item))
+            .filter((item) => item.qty > 0);
+          return { ...o, items: nextItems };
+        });
+      };
+
+      const removeItemFromOrder = (itemIndex) => {
+        if (!activeOrder) return;
+        updateOrder(activeOrder.id, (o) => ({
+          ...o,
+          items: o.items.filter((_, idx) => idx !== itemIndex)
+        }));
+      };
+
+      const handleNumpadPress = (key) => {
+        if (key === 'CLR') {
+          setCashTendered('');
+          return;
+        }
+        if (key === 'BACK') {
+          setCashTendered((prev) => prev.slice(0, -1));
+          return;
+        }
+        setCashTendered((prev) => {
+          if (key === '.' && prev.includes('.')) return prev;
+          if (prev === '0' && key !== '.' && key !== '00') return key;
+          if ((prev === '' || prev === '0') && key === '00') return '0';
+          return prev + key;
+        });
+      };
+
+      const handleSettleCash = () => {
+        if (!activeOrder) return;
+        const tendered = parseFloat(cashTendered) || 0;
+        if (tendered < activeOrder.total) {
+          showNotice(`Insufficient cash! Needs ₱${activeOrder.total.toFixed(2)}.`);
+          return;
+        }
+        const change = tendered - activeOrder.total;
+        updateOrder(activeOrder.id, (o) => ({
+          ...o,
+          paymentMethod: 'Cash',
+          cashTendered: tendered,
+          changeDue: change,
+          isPaid: true
+        }));
+        showNotice(`Cash payment settled! Change: ₱${change.toFixed(2)}`);
+      };
+
+      const handleConfirmGcash = () => {
+        if (!activeOrder) return;
+        if (activeOrder.paymentMethod !== 'GCash') {
+          showNotice('GCash confirmation is only available for GCash checkout orders.');
+          return;
+        }
+        updateOrder(activeOrder.id, (o) => ({
+          ...o,
+          paymentMethod: 'GCash',
+          isPaid: true,
+          status: 'Completed'
+        }));
+        showNotice(`GCash payment confirmed & order ${activeOrder.id} finalized!`);
+      };
+
+      const handleExportPdf = () => {
+        if (!activeOrder) return;
+        const tendered = parseFloat(cashTendered) || activeOrder.cashTendered || 0;
+        generateReceiptPDF(activeOrder, tendered);
+        showNotice(`Exported PDF receipt for ${activeOrder.id}`);
+      };
+
+      const handleBrowserPrint = () => {
+        if (!activeOrder) return;
+        window.print();
+      };
+
+      const panelClass =
+        'bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 p-3';
+      const insetClass =
+        'bg-white border-2 border-t-gray-800 border-l-gray-800 border-b-white border-r-white p-2';
+      const buttonClass =
+        'bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 px-3 py-1 active:border-t-gray-800 active:border-l-gray-800 active:border-b-white active:border-r-white text-xs flex items-center justify-center gap-1 cursor-pointer select-none';
+      const pressedButtonClass =
+        'bg-[#d4d0c8] border-2 border-t-gray-800 border-l-gray-800 border-b-white border-r-white px-3 py-1 flex items-center justify-center gap-1 text-xs font-bold cursor-pointer select-none';
+      const inputClass =
+        'bg-white border-2 border-t-gray-800 border-l-gray-800 border-b-white border-r-white px-2 py-1 text-xs focus:outline-none';
+
+      const filteredOrders = orders.filter((o) => {
+        const isDone = (o.status || 'New Order') === 'Completed';
+        if (filterMode === 'DONE') return isDone;
+        if (filterMode === 'NOT_DONE') return !isDone;
+        return true;
+      });
+
+      const chosenProductForAdd = products.find((p) => p.id === selectedProductId);
+      const parsedTendered = parseFloat(cashTendered) || 0;
+      const changeDue = activeOrder ? parsedTendered - activeOrder.total : 0;
+      const isOrderDone = activeOrder ? (activeOrder.status || 'New Order') === 'Completed' : false;
+      const totalItemCount = activeOrder
+        ? activeOrder.items.reduce((sum, item) => sum + item.qty, 0)
+        : 0;
+
+      return (
+        <div className="font-sans text-sm">
+          {/* Top Header Bar with Dedicated Phone / iPad Mode Switcher */}
+          <div className="flex flex-wrap justify-between items-center gap-2 mb-3 border-b border-gray-400 pb-2">
+            <div className="flex items-center gap-2">
+              <Banknote size={20} />
+              <h2 className="text-lg sm:text-xl font-bold">Cashier Register (Cash & GCash)</h2>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center bg-[#b0b0b0] p-0.5 border border-gray-600">
+                <button
+                  type="button"
+                  onClick={() => setPosMode('phone')}
+                  className={posMode === 'phone' ? pressedButtonClass : buttonClass}
+                  title="Switch to Single-Hand Phone POS Mode"
+                >
+                  <Smartphone size={14} /> Phone Mode
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPosMode('ipad')}
+                  className={posMode === 'ipad' ? pressedButtonClass : buttonClass}
+                  title="Switch to Split-Screen iPad Countertop POS Mode"
+                >
+                  <Tablet size={14} /> iPad Mode
+                </button>
+              </div>
+
+              <button onClick={createNewCashOrder} className={buttonClass + ' font-bold py-1.5'}>
+                <Plus size={14} /> New Cash Order
+              </button>
+            </div>
+          </div>
+
+          {cashierNotice && (
+            <div className="mb-3 bg-[#000080] text-white px-3 py-1.5 text-xs font-bold flex justify-between items-center">
+              <span>{cashierNotice}</span>
+              <button
+                type="button"
+                onClick={() => setCashierNotice('')}
+                className="text-white font-mono ml-2 cursor-pointer"
+              >
+                [X]
+              </button>
+            </div>
+          )}
+
+          {/* PHONE MODE */}
+          {posMode === 'phone' && (
+            <div className="max-w-md mx-auto flex flex-col gap-3">
+              {activeOrder && (
+                <div className="bg-[#000080] text-white p-2 border-2 border-t-white border-l-white border-b-gray-900 border-r-gray-900 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-mono font-bold text-sm leading-tight">{activeOrder.id}</div>
+                    <div className="text-[11px] text-gray-200">
+                      {totalItemCount} item{totalItemCount === 1 ? '' : 's'} ·{' '}
+                      {activeOrder.paymentMethod === 'GCash'
+                        ? `${activeOrder.isPaid ? 'GCASH CONFIRMED' : 'GCASH · AWAITING CONFIRM'}${
+                            activeOrder.gcashRef ? ` (${activeOrder.gcashRef})` : ''
+                          }`
+                        : activeOrder.isPaid
+                        ? 'CASH PAID'
+                        : 'UNPAID (CASH)'}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold text-base">
+                      ₱{activeOrder.total.toFixed(2)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => toggleOrderDone(activeOrder)}
+                      className="bg-[#c0c0c0] text-black border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 px-2.5 py-1.5 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      {isOrderDone ? (
+                        <CheckSquare size={14} className="text-emerald-800" />
+                      ) : (
+                        <Square size={14} />
+                      )}
+                      {isOrderDone ? 'DONE' : 'NOT DONE'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-3 gap-1 bg-[#c0c0c0] p-1 border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800">
+                <button
+                  type="button"
+                  onClick={() => setPhoneStep('queue')}
+                  className={(phoneStep === 'queue' ? pressedButtonClass : buttonClass) + ' py-2.5'}
+                >
+                  1. Queue ({orders.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPhoneStep('order')}
+                  className={(phoneStep === 'order' ? pressedButtonClass : buttonClass) + ' py-2.5'}
+                >
+                  2. Order ({totalItemCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPhoneStep('cash')}
+                  className={(phoneStep === 'cash' ? pressedButtonClass : buttonClass) + ' py-2.5'}
+                >
+                  3. Pay & PDF
+                </button>
+              </div>
+
+              {phoneStep === 'queue' && (
+                <div className={panelClass + ' flex flex-col gap-2'}>
+                  <div className="grid grid-cols-3 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setFilterMode('ALL')}
+                      className={
+                        (filterMode === 'ALL' ? pressedButtonClass : buttonClass) + ' py-2'
+                      }
+                    >
+                      All ({orders.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFilterMode('NOT_DONE')}
+                      className={
+                        (filterMode === 'NOT_DONE' ? pressedButtonClass : buttonClass) + ' py-2'
+                      }
+                    >
+                      Not Done
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFilterMode('DONE')}
+                      className={
+                        (filterMode === 'DONE' ? pressedButtonClass : buttonClass) + ' py-2'
+                      }
+                    >
+                      Done
+                    </button>
+                  </div>
+
+                  <div className={insetClass + ' max-h-[420px] overflow-y-auto flex flex-col gap-2'}>
+                    {filteredOrders.length === 0 ? (
+                      <p className="text-xs text-gray-500 text-center py-8">
+                        No orders in this filter.
+                      </p>
+                    ) : (
+                      filteredOrders.map((ord) => {
+                        const selected = ord.id === selectedOrderId;
+                        const done = (ord.status || 'New Order') === 'Completed';
+                        return (
+                          <button
+                            key={ord.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedOrderId(ord.id);
+                              setPhoneStep('order');
+                            }}
+                            className={`w-full text-left p-3 border-2 text-xs ${
+                              selected
+                                ? 'bg-[#000080] text-white border-t-gray-900 border-l-gray-900 border-b-white border-r-white'
+                                : 'bg-[#f4f4f4] text-black border-t-white border-l-white border-b-gray-800 border-r-gray-800 hover:bg-blue-100'
+                            }`}
+                          >
+                            <div className="flex justify-between items-center font-bold text-sm">
+                              <span className="font-mono">{ord.id}</span>
+                              <span>₱{ord.total.toFixed(2)}</span>
+                            </div>
+                            <div className="flex justify-between items-center mt-1 text-[10px]">
+                              <span
+                                className={`px-1 font-bold ${
+                                  done
+                                    ? selected
+                                      ? 'bg-emerald-400 text-black'
+                                      : 'bg-emerald-700 text-white'
+                                    : selected
+                                    ? 'bg-amber-300 text-black'
+                                    : 'bg-amber-200 text-black'
+                                }`}
+                              >
+                                {done ? 'DONE' : 'NOT DONE'}
+                              </span>
+                              <span className={selected ? 'text-gray-200' : 'text-gray-600'}>
+                                {ord.paymentMethod === 'GCash'
+                                  ? ord.isPaid
+                                    ? 'GCASH PAID'
+                                    : 'GCASH CONFIRM'
+                                  : ord.isPaid
+                                  ? 'CASH PAID'
+                                  : 'UNPAID'}
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {phoneStep === 'order' && (
+                <div className={panelClass + ' flex flex-col gap-3'}>
+                  {!activeOrder ? (
+                    <div className={insetClass + ' py-10 text-center'}>
+                      <p className="text-xs text-gray-600 mb-3">No active order selected.</p>
+                      <button
+                        onClick={createNewCashOrder}
+                        className={buttonClass + ' mx-auto py-2'}
+                      >
+                        <Plus size={14} /> Start New Cash Order
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between gap-2 bg-[#d4d0c8] p-2 border border-gray-500">
+                        <span className="text-xs font-bold">Workflow Stage:</span>
+                        <select
+                          value={activeOrder.status || 'New Order'}
+                          onChange={(e) => setOrderStatusDirect(activeOrder.id, e.target.value)}
+                          className={inputClass + ' py-1.5 font-bold'}
+                        >
+                          <option value="New Order">New Order (Not Done)</option>
+                          <option value="WIP">WIP (Not Done)</option>
+                          <option value="Completed">Done (Completed)</option>
+                        </select>
+                      </div>
+
+                      <div className={insetClass + ' bg-[#efefef] flex flex-col gap-2'}>
+                        <label className="text-xs font-bold">Add Cookie:</label>
+                        <select
+                          value={selectedProductId}
+                          onChange={(e) => {
+                            setSelectedProductId(e.target.value);
+                            setSelectedAddonIds([]);
+                          }}
+                          className={inputClass + ' w-full py-2 text-sm'}
+                        >
+                          {products.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.title} — ₱{p.price.toFixed(2)}
+                            </option>
+                          ))}
+                        </select>
+
+                        {chosenProductForAdd &&
+                          chosenProductForAdd.addons &&
+                          chosenProductForAdd.addons.length > 0 && (
+                            <div className="flex flex-col gap-1.5 pt-1">
+                              {chosenProductForAdd.addons.map((addon) => {
+                                const checked = selectedAddonIds.includes(addon.id);
+                                return (
+                                  <label
+                                    key={addon.id}
+                                    className="text-xs bg-white border border-gray-400 p-2 flex items-center justify-between cursor-pointer"
+                                  >
+                                    <span className="flex items-center gap-2">
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={() =>
+                                          setSelectedAddonIds((prev) =>
+                                            prev.includes(addon.id)
+                                              ? prev.filter((id) => id !== addon.id)
+                                              : [...prev, addon.id]
+                                          )
+                                        }
+                                        className="w-4 h-4"
+                                      />
+                                      <span>{addon.name}</span>
+                                    </span>
+                                    <span className="font-bold">
+                                      +₱{Number(addon.price).toFixed(2)}
+                                    </span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                        <button
+                          type="button"
+                          onClick={handleAddItemToOrder}
+                          className={buttonClass + ' w-full py-2.5 font-bold text-sm'}
+                        >
+                          <Plus size={16} /> Add to Order
+                        </button>
+                      </div>
+
+                      <div
+                        className={insetClass + ' flex flex-col gap-2 max-h-[260px] overflow-y-auto'}
+                      >
+                        {activeOrder.items.length === 0 ? (
+                          <p className="text-xs text-gray-500 text-center py-6">
+                            No cookies added yet.
+                          </p>
+                        ) : (
+                          activeOrder.items.map((item, idx) => (
+                            <div
+                              key={idx}
+                              className="border border-gray-300 p-2 flex items-center justify-between gap-2 bg-[#fafafa]"
+                            >
+                              <div className="flex-1 min-w-0">
+                                <div className="font-bold text-xs truncate">{item.title}</div>
+                                {item.addons && item.addons.length > 0 && (
+                                  <div className="text-[11px] text-gray-600 truncate">
+                                    + {item.addons.map((a) => a.name).join(', ')}
+                                  </div>
+                                )}
+                                <div className="text-xs font-mono text-gray-700">
+                                  ₱{(item.qty * item.price).toFixed(2)}
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => updateItemQty(idx, -1)}
+                                  className="bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 w-8 h-8 flex items-center justify-center font-bold cursor-pointer"
+                                  aria-label="Decrease quantity"
+                                >
+                                  <Minus size={14} />
+                                </button>
+                                <span className="w-6 text-center font-bold text-sm">{item.qty}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => updateItemQty(idx, 1)}
+                                  className="bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 w-8 h-8 flex items-center justify-center font-bold cursor-pointer"
+                                  aria-label="Increase quantity"
+                                >
+                                  <Plus size={14} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => removeItemFromOrder(idx)}
+                                  className="bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 w-8 h-8 flex items-center justify-center text-red-700 cursor-pointer ml-1"
+                                  aria-label="Remove item"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between bg-[#d4d0c8] border border-gray-500 p-2.5">
+                        <div>
+                          <div className="text-[10px] uppercase font-bold text-gray-700">
+                            Total Due
+                          </div>
+                          <div className="font-mono font-bold text-lg">
+                            ₱{activeOrder.total.toFixed(2)}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPhoneStep('cash')}
+                          className={buttonClass + ' py-2.5 px-4 font-bold text-xs'}
+                        >
+                          Proceed to Pay & PDF →
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {phoneStep === 'cash' && (
+                <div className={panelClass + ' flex flex-col gap-3'}>
+                  {!activeOrder ? (
+                    <div className={insetClass + ' py-8 text-center text-xs text-gray-500'}>
+                      Select or create an order first.
+                    </div>
+                  ) : (
+                    <>
+                      <div
+                        className={`border-2 p-2.5 flex flex-col gap-2 ${
+                          activeOrder.paymentMethod === 'GCash'
+                            ? 'bg-[#eef6ff] border-t-white border-l-white border-b-[#004a99] border-r-[#004a99]'
+                            : 'bg-[#d4d0c8] border-t-white border-l-white border-b-gray-700 border-r-gray-700 opacity-75'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span
+                            className={`text-xs font-bold flex items-center gap-1.5 ${
+                              activeOrder.paymentMethod === 'GCash'
+                                ? 'text-[#004a99]'
+                                : 'text-gray-600'
+                            }`}
+                          >
+                            <span
+                              className={`inline-flex items-center justify-center w-4 h-4 rounded-full text-white text-[10px] font-black ${
+                                activeOrder.paymentMethod === 'GCash'
+                                  ? 'bg-[#007DFE]'
+                                  : 'bg-gray-500'
+                              }`}
+                            >
+                              G
+                            </span>
+                            GCash Payment
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold px-1.5 py-0.5 ${
+                              activeOrder.paymentMethod === 'GCash'
+                                ? activeOrder.isPaid
+                                  ? 'bg-emerald-700 text-white'
+                                  : 'bg-white text-[#0057b8] border border-[#99caff]'
+                                : 'bg-gray-200 text-gray-600 border border-gray-400'
+                            }`}
+                          >
+                            {activeOrder.paymentMethod === 'GCash'
+                              ? activeOrder.isPaid
+                                ? 'CONFIRMED & FINALIZED'
+                                : 'AWAITING CONFIRMATION'
+                              : 'CASH CHECKOUT ORDER'}
+                          </span>
+                        </div>
+
+                        {activeOrder.paymentMethod === 'GCash' && activeOrder.gcashRef && (
+                          <div className="text-xs font-mono bg-white border border-[#b8daff] px-2 py-1 text-[#004a99]">
+                            Ref No.: <strong>{activeOrder.gcashRef}</strong>
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={handleConfirmGcash}
+                          disabled={activeOrder.paymentMethod !== 'GCash'}
+                          className={`w-full border-2 py-2.5 px-3 text-xs font-bold flex items-center justify-center gap-1.5 ${
+                            activeOrder.paymentMethod === 'GCash'
+                              ? 'bg-[#007DFE] hover:bg-[#0066d6] text-white border-t-[#66b2ff] border-l-[#66b2ff] border-b-[#003d80] border-r-[#003d80] cursor-pointer active:border-t-[#003d80] active:border-l-[#003d80]'
+                              : 'bg-[#b8b8b8] text-gray-600 border-t-gray-400 border-l-gray-400 border-b-gray-600 border-r-gray-600 cursor-not-allowed'
+                          }`}
+                        >
+                          <CheckSquare size={15} />
+                          {activeOrder.paymentMethod !== 'GCash'
+                            ? 'GCash Checkout Orders Only'
+                            : activeOrder.isPaid && isOrderDone
+                            ? 'GCash Confirmed & Order Finalized ✓'
+                            : 'Confirm GCash Payment & Finalize'}
+                        </button>
+                      </div>
+
+                      <div className={insetClass + ' flex flex-col gap-2.5'}>
+                        <div className="flex justify-between items-center text-sm font-bold border-b border-gray-300 pb-1.5">
+                          <span>Amount Due (Cash):</span>
+                          <span className="font-mono text-base">
+                            ₱{activeOrder.total.toFixed(2)}
+                          </span>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold mb-1">
+                            Cash Tendered (₱):
+                          </label>
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            step="0.01"
+                            min="0"
+                            placeholder="0.00"
+                            value={cashTendered}
+                            onChange={(e) => setCashTendered(e.target.value)}
+                            className={inputClass + ' w-full font-mono text-lg font-bold py-2'}
+                          />
+                          <div className="grid grid-cols-5 gap-1 mt-2">
+                            <button
+                              type="button"
+                              onClick={() => setCashTendered(activeOrder.total.toFixed(2))}
+                              className={buttonClass + ' py-2 px-1 text-[11px] font-bold'}
+                            >
+                              Exact
+                            </button>
+                            {[100, 200, 500, 1000].map((amt) => (
+                              <button
+                                key={amt}
+                                type="button"
+                                onClick={() => setCashTendered(String(amt))}
+                                className={buttonClass + ' py-2 px-1 text-[11px]'}
+                              >
+                                ₱{amt}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="flex justify-between items-center bg-gray-100 border border-gray-400 px-3 py-2">
+                          <span className="text-xs font-bold">Change Due:</span>
+                          <span
+                            className={`font-mono font-bold text-base ${
+                              parsedTendered > 0 && changeDue < 0 ? 'text-red-700' : 'text-black'
+                            }`}
+                          >
+                            {parsedTendered > 0 && changeDue < 0
+                              ? `Short ₱${Math.abs(changeDue).toFixed(2)}`
+                              : `₱${Math.max(0, changeDue).toFixed(2)}`}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleSettleCash}
+                          className={buttonClass + ' w-full py-2.5 font-bold text-sm'}
+                        >
+                          <Banknote size={16} /> Record Cash Payment
+                        </button>
+                      </div>
+
+                      <div
+                        id="cashier-printable-receipt"
+                        className={
+                          insetClass +
+                          ' font-mono text-xs leading-relaxed max-h-[190px] overflow-y-auto'
+                        }
+                      >
+                        <div className="text-center font-bold border-b border-dashed border-gray-400 pb-1 mb-1">
+                          <div>Scookie.co — Small Batch Cookies</div>
+                          <div className="text-[10px] font-normal">
+                            {activeOrder.paymentMethod === 'GCash'
+                              ? 'GCASH ORDER RECEIPT'
+                              : 'CASH REGISTER RECEIPT'}
+                          </div>
+                        </div>
+                        <div>Order: {activeOrder.id}</div>
+                        <div>Date : {new Date(activeOrder.date).toLocaleString()}</div>
+                        <div>
+                          State: <strong>{isOrderDone ? 'DONE' : 'NOT DONE'}</strong> |{' '}
+                          {activeOrder.paymentMethod === 'GCash' ? 'GCASH' : 'CASH'}
+                        </div>
+                        {activeOrder.paymentMethod === 'GCash' && activeOrder.gcashRef && (
+                          <div>Ref #: {activeOrder.gcashRef}</div>
+                        )}
+                        <div className="border-t border-dashed border-gray-400 my-1 pt-1">
+                          {activeOrder.items.map((item, idx) => (
+                            <div key={idx} className="flex justify-between">
+                              <span>
+                                {item.qty}x {item.title}
+                                {item.addons && item.addons.length > 0
+                                  ? ` (+${item.addons.map((a) => a.name).join(', ')})`
+                                  : ''}
+                              </span>
+                              <span>₱{(item.qty * item.price).toFixed(2)}</span>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="border-t border-dashed border-gray-400 mt-1 pt-1 font-bold">
+                          <div className="flex justify-between">
+                            <span>TOTAL:</span>
+                            <span>₱{activeOrder.total.toFixed(2)}</span>
+                          </div>
+                          {activeOrder.paymentMethod === 'GCash' ? (
+                            <div className="flex justify-between">
+                              <span>GCASH STATUS:</span>
+                              <span>{activeOrder.isPaid ? 'CONFIRMED PAID' : 'UNCONFIRMED'}</span>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="flex justify-between font-normal">
+                                <span>CASH:</span>
+                                <span>₱{parsedTendered.toFixed(2)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>CHANGE:</span>
+                                <span>₱{Math.max(0, changeDue).toFixed(2)}</span>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={handleExportPdf}
+                          className={buttonClass + ' py-2.5 font-bold'}
+                        >
+                          <Download size={15} /> Export PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleBrowserPrint}
+                          className={buttonClass + ' py-2.5'}
+                        >
+                          <Printer size={15} /> Print
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* IPAD MODE */}
+          {posMode === 'ipad' && (
+            <div className="flex flex-col gap-3">
+              <div className={panelClass + ' flex flex-col gap-2'}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-xs uppercase">
+                    iPad Countertop Order Queue ({filteredOrders.length})
+                  </span>
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setFilterMode('ALL')}
+                      className={filterMode === 'ALL' ? pressedButtonClass : buttonClass}
+                    >
+                      All ({orders.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFilterMode('NOT_DONE')}
+                      className={filterMode === 'NOT_DONE' ? pressedButtonClass : buttonClass}
+                    >
+                      Not Done
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFilterMode('DONE')}
+                      className={filterMode === 'DONE' ? pressedButtonClass : buttonClass}
+                    >
+                      Done
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {filteredOrders.length === 0 ? (
+                    <p className="text-xs text-gray-600 py-2">No orders match this filter.</p>
+                  ) : (
+                    filteredOrders.map((ord) => {
+                      const selected = ord.id === selectedOrderId;
+                      const done = (ord.status || 'New Order') === 'Completed';
+                      return (
+                        <button
+                          key={ord.id}
+                          type="button"
+                          onClick={() => setSelectedOrderId(ord.id)}
+                          className={`shrink-0 min-w-[148px] text-left p-2 border-2 text-xs ${
+                            selected
+                              ? 'bg-[#000080] text-white border-t-gray-900 border-l-gray-900 border-b-white border-r-white'
+                              : 'bg-[#f4f4f4] text-black border-t-white border-l-white border-b-gray-800 border-r-gray-800 hover:bg-blue-100'
+                          }`}
+                        >
+                          <div className="flex justify-between items-center font-bold">
+                            <span className="font-mono">{ord.id}</span>
+                            <span>₱{ord.total.toFixed(2)}</span>
+                          </div>
+                          <div className="flex justify-between items-center mt-1 text-[10px]">
+                            <span
+                              className={`px-1 font-bold ${
+                                done
+                                  ? selected
+                                    ? 'bg-emerald-400 text-black'
+                                    : 'bg-emerald-700 text-white'
+                                  : selected
+                                  ? 'bg-amber-300 text-black'
+                                  : 'bg-amber-200 text-black'
+                              }`}
+                            >
+                              {done ? 'DONE' : 'NOT DONE'}
+                            </span>
+                            <span className={selected ? 'text-gray-200' : 'text-gray-600'}>
+                              {ord.paymentMethod === 'GCash'
+                                ? ord.isPaid
+                                  ? 'GCASH PAID'
+                                  : 'GCASH CONFIRM'
+                                : ord.isPaid
+                                ? 'CASH PAID'
+                                : 'UNPAID'}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+                {/* LEFT PANE */}
+                <div className={`md:col-span-7 ${panelClass} flex flex-col gap-3`}>
+                  {!activeOrder ? (
+                    <div
+                      className={`${insetClass} flex-1 flex flex-col items-center justify-center py-16 text-center`}
+                    >
+                      <p className="text-xs text-gray-600 mb-3">No order selected.</p>
+                      <button onClick={createNewCashOrder} className={buttonClass + ' py-2 px-4'}>
+                        <Plus size={14} /> Start New Cash Order
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="bg-[#000080] text-white px-3 py-2 flex flex-wrap justify-between items-center gap-2">
+                        <div>
+                          <span className="font-mono font-bold text-sm">{activeOrder.id}</span>
+                          <span className="text-xs ml-2 text-gray-200">
+                            {new Date(activeOrder.date).toLocaleTimeString([], {
+                              hour: '2-digit',
+                              minute: '2-digit'
+                            })}
+                          </span>
+                          <span className="ml-2 px-1.5 py-0.5 text-[10px] font-bold bg-white text-[#000080]">
+                            {activeOrder.paymentMethod === 'GCash'
+                              ? `GCASH QR${
+                                  activeOrder.gcashRef ? ` · Ref: ${activeOrder.gcashRef}` : ''
+                                }`
+                              : 'CASH'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleOrderDone(activeOrder)}
+                            className="bg-[#c0c0c0] text-black border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 px-3 py-1 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            {isOrderDone ? (
+                              <CheckSquare size={15} className="text-emerald-800" />
+                            ) : (
+                              <Square size={15} />
+                            )}
+                            {isOrderDone ? 'DONE' : 'NOT DONE'}
+                          </button>
+                          <select
+                            value={activeOrder.status || 'New Order'}
+                            onChange={(e) => setOrderStatusDirect(activeOrder.id, e.target.value)}
+                            className="bg-white text-black border border-gray-800 px-2 py-1 text-xs"
+                          >
+                            <option value="New Order">New Order</option>
+                            <option value="WIP">WIP</option>
+                            <option value="Completed">Done (Completed)</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className={`${insetClass} bg-[#efefef]`}>
+                        <div className="flex justify-between items-center mb-1.5">
+                          <span className="text-xs font-bold">Tap Cookie Tile to Add (+1):</span>
+                          <span className="text-[11px] text-gray-600">
+                            Select tile below for add-ons
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          {products.map((prod) => {
+                            const isFocused = prod.id === selectedProductId;
+                            return (
+                              <div
+                                key={prod.id}
+                                className={`border-2 p-2 flex flex-col justify-between bg-white ${
+                                  isFocused
+                                    ? 'border-[#000080] bg-blue-50'
+                                    : 'border-t-white border-l-white border-b-gray-700 border-r-gray-700'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedProductId(prod.id);
+                                    setSelectedAddonIds([]);
+                                    addProductWithAddonsToOrder(prod, []);
+                                  }}
+                                  className="text-left cursor-pointer w-full"
+                                >
+                                  <div className="font-bold text-xs leading-snug line-clamp-1">
+                                    {prod.title}
+                                  </div>
+                                  <div className="font-mono text-xs text-gray-700 mt-0.5">
+                                    ₱{prod.price.toFixed(2)}
+                                  </div>
+                                </button>
+                                {prod.addons && prod.addons.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedProductId(prod.id);
+                                      setSelectedAddonIds([]);
+                                    }}
+                                    className="mt-1.5 text-[10px] underline text-left text-[#000080] cursor-pointer"
+                                  >
+                                    {isFocused
+                                      ? 'Customizing add-ons ↓'
+                                      : `+ ${prod.addons.length} add-on(s)`}
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {chosenProductForAdd &&
+                          chosenProductForAdd.addons &&
+                          chosenProductForAdd.addons.length > 0 && (
+                            <div className="mt-2 pt-2 border-t border-gray-300 flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-[11px] font-bold">
+                                  {chosenProductForAdd.title} Add-ons:
+                                </span>
+                                {chosenProductForAdd.addons.map((addon) => {
+                                  const checked = selectedAddonIds.includes(addon.id);
+                                  return (
+                                    <label
+                                      key={addon.id}
+                                      className="text-[11px] bg-white border border-gray-400 px-2 py-1 flex items-center gap-1 cursor-pointer"
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={() =>
+                                          setSelectedAddonIds((prev) =>
+                                            prev.includes(addon.id)
+                                              ? prev.filter((id) => id !== addon.id)
+                                              : [...prev, addon.id]
+                                          )
+                                        }
+                                      />
+                                      <span>
+                                        {addon.name} (+₱{Number(addon.price).toFixed(2)})
+                                      </span>
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={handleAddItemToOrder}
+                                className={buttonClass + ' font-bold py-1.5'}
+                              >
+                                <Plus size={13} /> Add w/ Add-ons
+                              </button>
+                            </div>
+                          )}
+                      </div>
+
+                      <div
+                        className={`${insetClass} flex-1 min-h-[190px] max-h-[250px] overflow-y-auto`}
+                      >
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="border-b border-gray-400 bg-[#d4d0c8]">
+                              <th className="p-1.5">Item</th>
+                              <th className="p-1.5 text-center">Qty</th>
+                              <th className="p-1.5 text-right">Subtotal</th>
+                              <th className="p-1.5 text-center">Del</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-300">
+                            {activeOrder.items.length === 0 ? (
+                              <tr>
+                                <td colSpan="4" className="p-6 text-center text-gray-500">
+                                  Tap any cookie tile above to add items.
+                                </td>
+                              </tr>
+                            ) : (
+                              activeOrder.items.map((item, idx) => (
+                                <tr key={idx}>
+                                  <td className="p-1.5">
+                                    <div className="font-bold">{item.title}</div>
+                                    {item.addons && item.addons.length > 0 && (
+                                      <div className="text-[10px] text-gray-600">
+                                        + {item.addons.map((a) => a.name).join(', ')}
+                                      </div>
+                                    )}
+                                    <div className="text-[10px] text-gray-500">
+                                      ₱{item.price.toFixed(2)} each
+                                    </div>
+                                  </td>
+                                  <td className="p-1.5">
+                                    <div className="flex items-center justify-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => updateItemQty(idx, -1)}
+                                        className="bg-[#c0c0c0] border border-gray-700 w-7 h-7 flex items-center justify-center font-bold cursor-pointer"
+                                      >
+                                        <Minus size={12} />
+                                      </button>
+                                      <span className="w-6 text-center font-bold text-sm">
+                                        {item.qty}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => updateItemQty(idx, 1)}
+                                        className="bg-[#c0c0c0] border border-gray-700 w-7 h-7 flex items-center justify-center font-bold cursor-pointer"
+                                      >
+                                        <Plus size={12} />
+                                      </button>
+                                    </div>
+                                  </td>
+                                  <td className="p-1.5 text-right font-bold">
+                                    ₱{(item.qty * item.price).toFixed(2)}
+                                  </td>
+                                  <td className="p-1.5 text-center">
+                                    <button
+                                      type="button"
+                                      onClick={() => removeItemFromOrder(idx)}
+                                      className="text-red-700 hover:underline font-bold cursor-pointer"
+                                      title="Remove Item"
+                                    >
+                                      <Trash2 size={13} />
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <div className="bg-[#d4d0c8] border border-gray-500 px-3 py-2 flex justify-between items-center font-bold">
+                        <span className="text-xs uppercase">Order Total Due:</span>
+                        <span className="font-mono text-lg">₱{activeOrder.total.toFixed(2)}</span>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* RIGHT PANE */}
+                <div className={`md:col-span-5 ${panelClass} flex flex-col gap-3`}>
+                  <div className="flex justify-between items-center">
+                    <h3 className="font-bold text-xs uppercase">Payment & Receipt</h3>
+                    {activeOrder && (
+                      <span
+                        className={`text-[11px] font-bold px-1.5 py-0.5 ${
+                          activeOrder.isPaid
+                            ? 'bg-emerald-700 text-white'
+                            : activeOrder.paymentMethod === 'GCash'
+                            ? 'bg-[#007DFE] text-white'
+                            : 'bg-amber-200 text-black'
+                        }`}
+                      >
+                        {activeOrder.paymentMethod === 'GCash'
+                          ? activeOrder.isPaid
+                            ? 'PAID (GCASH)'
+                            : 'VERIFY GCASH'
+                          : activeOrder.isPaid
+                          ? 'PAID IN CASH'
+                          : 'PENDING CASH'}
+                      </span>
+                    )}
+                  </div>
+
+                  {!activeOrder ? (
+                    <div
+                      className={`${insetClass} flex-1 flex items-center justify-center text-xs text-gray-500`}
+                    >
+                      Select an order to process payment & print PDF.
+                    </div>
+                  ) : (
+                    <>
+                      <div
+                        className={`border-2 p-2.5 flex flex-col gap-1.5 ${
+                          activeOrder.paymentMethod === 'GCash'
+                            ? 'bg-[#eef6ff] border-t-white border-l-white border-b-[#004a99] border-r-[#004a99]'
+                            : 'bg-[#d4d0c8] border-t-white border-l-white border-b-gray-700 border-r-gray-700 opacity-75'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-xs">
+                          <span
+                            className={`font-bold flex items-center gap-1.5 ${
+                              activeOrder.paymentMethod === 'GCash'
+                                ? 'text-[#004a99]'
+                                : 'text-gray-600'
+                            }`}
+                          >
+                            <span
+                              className={`inline-flex items-center justify-center w-4 h-4 rounded-full text-white text-[10px] font-black ${
+                                activeOrder.paymentMethod === 'GCash'
+                                  ? 'bg-[#007DFE]'
+                                  : 'bg-gray-500'
+                              }`}
+                            >
+                              G
+                            </span>
+                            GCash Counter Verification
+                          </span>
+                          {activeOrder.paymentMethod === 'GCash' ? (
+                            activeOrder.gcashRef && (
+                              <span className="font-mono text-[11px] bg-white border border-[#b8daff] px-1.5 py-0.5 text-[#004a99]">
+                                Ref: <strong>{activeOrder.gcashRef}</strong>
+                              </span>
+                            )
+                          ) : (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 bg-gray-200 text-gray-600 border border-gray-400">
+                              CASH ORDER
+                            </span>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleConfirmGcash}
+                          disabled={activeOrder.paymentMethod !== 'GCash'}
+                          className={`w-full border-2 py-2 px-3 text-xs font-bold flex items-center justify-center gap-1.5 ${
+                            activeOrder.paymentMethod === 'GCash'
+                              ? 'bg-[#007DFE] hover:bg-[#0066d6] text-white border-t-[#66b2ff] border-l-[#66b2ff] border-b-[#003d80] border-r-[#003d80] cursor-pointer active:border-t-[#003d80] active:border-l-[#003d80]'
+                              : 'bg-[#b8b8b8] text-gray-600 border-t-gray-400 border-l-gray-400 border-b-gray-600 border-r-gray-600 cursor-not-allowed'
+                          }`}
+                        >
+                          <CheckSquare size={15} />
+                          {activeOrder.paymentMethod !== 'GCash'
+                            ? 'GCash Checkout Orders Only'
+                            : activeOrder.isPaid && isOrderDone
+                            ? 'GCash Confirmed & Order Finalized ✓'
+                            : 'Confirm GCash Payment & Finalize'}
+                        </button>
+                      </div>
+
+                      <div className={`${insetClass} flex flex-col gap-2`}>
+                        <label className="block text-xs font-bold">Cash Tendered (₱):</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          value={cashTendered}
+                          onChange={(e) => setCashTendered(e.target.value)}
+                          className={inputClass + ' w-full font-mono text-base font-bold py-1.5'}
+                        />
+
+                        <div className="grid grid-cols-5 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setCashTendered(activeOrder.total.toFixed(2))}
+                            className={buttonClass + ' px-1 py-1.5 text-[11px] font-bold'}
+                          >
+                            Exact
+                          </button>
+                          {[100, 200, 500, 1000].map((amt) => (
+                            <button
+                              key={amt}
+                              type="button"
+                              onClick={() => setCashTendered(String(amt))}
+                              className={buttonClass + ' px-1 py-1.5 text-[11px]'}
+                            >
+                              ₱{amt}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="grid grid-cols-4 gap-1 pt-1">
+                          {[
+                            '7',
+                            '8',
+                            '9',
+                            'CLR',
+                            '4',
+                            '5',
+                            '6',
+                            'BACK',
+                            '1',
+                            '2',
+                            '3',
+                            '00',
+                            '0',
+                            '.'
+                          ].map((key) => (
+                            <button
+                              key={key}
+                              type="button"
+                              onClick={() => handleNumpadPress(key)}
+                              className={
+                                buttonClass +
+                                ` py-2 font-mono font-bold ${key === '0' ? 'col-span-2' : ''} ${
+                                  key === 'CLR' ? 'text-red-700' : ''
+                                }`
+                              }
+                            >
+                              {key === 'BACK' ? '←' : key}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="flex justify-between items-center bg-gray-100 border border-gray-400 px-2.5 py-1.5">
+                          <span className="text-xs font-bold">Change Due:</span>
+                          <span
+                            className={`font-mono font-bold text-sm ${
+                              parsedTendered > 0 && changeDue < 0 ? 'text-red-700' : 'text-black'
+                            }`}
+                          >
+                            {parsedTendered > 0 && changeDue < 0
+                              ? `Short ₱${Math.abs(changeDue).toFixed(2)}`
+                              : `₱${Math.max(0, changeDue).toFixed(2)}`}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleSettleCash}
+                          className={buttonClass + ' w-full font-bold py-2'}
+                        >
+                          <Banknote size={15} /> Record Cash Payment
+                        </button>
+                      </div>
+
+                      <div
+                        id="cashier-printable-receipt"
+                        className={`${insetClass} font-mono text-[11px] leading-relaxed max-h-[165px] overflow-y-auto`}
+                      >
+                        <div className="text-center font-bold border-b border-dashed border-gray-400 pb-1 mb-1">
+                          <div>Scookie.co — Small Batch Cookies</div>
+                          <div className="text-[10px] font-normal">
+                            {activeOrder.paymentMethod === 'GCash'
+                              ? 'GCASH ORDER RECEIPT'
+                              : 'CASH REGISTER RECEIPT'}
+                          </div>
+                        </div>
+                        <div>Order: {activeOrder.id}</div>
+                        <div>Date : {new Date(activeOrder.date).toLocaleString()}</div>
+                        <div>
+                          State: <strong>{isOrderDone ? 'DONE' : 'NOT DONE'}</strong> |{' '}
+                          {activeOrder.paymentMethod === 'GCash' ? 'GCASH' : 'CASH'}
+                        </div>
+                        {activeOrder.paymentMethod === 'GCash' && activeOrder.gcashRef && (
+                          <div>Ref #: {activeOrder.gcashRef}</div>
+                        )}
+                        <div className="border-t border-dashed border-gray-400 my-1 pt-1">
+                          {activeOrder.items.map((item, idx) => (
+                            <div key={idx} className="flex justify-between">
+                              <span>
+                                {item.qty}x {item.title}
+                                {item.addons && item.addons.length > 0
+                                  ? ` (+${item.addons.map((a) => a.name).join(', ')})`
+                                  : ''}
+                              </span>
+                              <span>₱{(item.qty * item.price).toFixed(2)}</span>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="border-t border-dashed border-gray-400 mt-1 pt-1 font-bold">
+                          <div className="flex justify-between">
+                            <span>TOTAL:</span>
+                            <span>₱{activeOrder.total.toFixed(2)}</span>
+                          </div>
+                          {activeOrder.paymentMethod === 'GCash' ? (
+                            <div className="flex justify-between">
+                              <span>GCASH STATUS:</span>
+                              <span>{activeOrder.isPaid ? 'CONFIRMED PAID' : 'UNCONFIRMED'}</span>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="flex justify-between font-normal">
+                                <span>CASH:</span>
+                                <span>₱{parsedTendered.toFixed(2)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>CHANGE:</span>
+                                <span>₱{Math.max(0, changeDue).toFixed(2)}</span>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={handleExportPdf}
+                          className={buttonClass + ' font-bold py-2'}
+                          title="Download Receipt as PDF File"
+                        >
+                          <Download size={14} /> Export to PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleBrowserPrint}
+                          className={buttonClass + ' py-2'}
+                          title="Open System Print / Save as PDF Dialog"
+                        >
+                          <Printer size={14} /> Print Receipt
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function OrdersTab({ orders, setOrders }) {
+      const [exportNotice, setExportNotice] = useState('');
+      const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+      const [activeCategory, setActiveCategory] = useState('New Order');
+
+      const deleteOrder = (id) => {
+        setOrders(orders.filter((o) => o.id !== id));
+        setConfirmDeleteId(null);
+      };
+
+      const updateOrderStatus = (id, newStatus) => {
+        setOrders(orders.map((o) => (o.id === id ? { ...o, status: newStatus } : o)));
+      };
+
+      const exportCSV = () => {
+        if (orders.length === 0) {
+          setExportNotice('No orders to export.');
+          setTimeout(() => setExportNotice(''), 3000);
+          return;
+        }
+
+        const headers = ['Order ID', 'Date', 'Total Price', 'Payment Method', 'Items', 'Status'];
+        const rows = orders.map((o) => {
+          const date = new Date(o.date).toLocaleString().replace(/,/g, '');
+          const itemsStr = o.items
+            .map(
+              (i) =>
+                `${i.qty}x ${i.title}${
+                  i.addons && i.addons.length > 0
+                    ? ` (+ ${i.addons.map((a) => a.name).join(', ')})`
+                    : ''
+                }`
+            )
+            .join(' | ');
+          const payLabel =
+            o.paymentMethod === 'GCash'
+              ? `GCash${o.gcashRef ? ` (Ref: ${o.gcashRef})` : ''}`
+              : o.paymentMethod || 'Cash';
+          return `"${o.id}","${date}","₱${o.total.toFixed(2)}","${payLabel}","${itemsStr}","${
+            o.status || 'New Order'
+          }"`;
+        });
+
+        const csvContent =
+          'data:text/csv;charset=utf-8,' + headers.join(',') + '\n' + rows.join('\n');
+
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement('a');
+        link.setAttribute('href', encodedUri);
+        link.setAttribute('download', `orders_export_${new Date().toISOString().slice(0, 10)}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setExportNotice('CSV exported!');
+        setTimeout(() => setExportNotice(''), 3000);
+      };
+
+      const buttonClass =
+        'bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 px-3 py-1 active:border-t-gray-800 active:border-l-gray-800 active:border-b-white active:border-r-white text-xs flex items-center gap-1 cursor-pointer';
+      const pressedButtonClass =
+        'bg-[#d4d0c8] border-2 border-t-gray-800 border-l-gray-800 border-b-white border-r-white px-3 py-1 flex items-center gap-1 text-xs font-bold cursor-pointer';
+      const tableHeaderClass =
+        'bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 p-1 text-left font-normal text-xs';
+      const selectClass =
+        'bg-white border-2 border-t-gray-800 border-l-gray-800 border-b-white border-r-white px-1 text-xs focus:outline-none';
+
+      const filteredOrders = orders.filter((o) => (o.status || 'New Order') === activeCategory);
+
+      return (
+        <div className="font-sans text-sm">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-xl font-bold">Order History</h2>
+            <div className="flex items-center gap-2">
+              {exportNotice && (
+                <span className="text-xs font-bold text-gray-700">{exportNotice}</span>
+              )}
+              <button onClick={exportCSV} className={buttonClass}>
+                <Download size={14} /> Export CSV
+              </button>
+            </div>
+          </div>
+
+          <div className="flex gap-2 mb-2">
+            {['New Order', 'WIP', 'Completed'].map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setActiveCategory(cat)}
+                className={activeCategory === cat ? pressedButtonClass : buttonClass}
+              >
+                {cat} ({orders.filter((o) => (o.status || 'New Order') === cat).length})
+              </button>
+            ))}
+          </div>
+
+          <div className="bg-white border-2 border-t-gray-800 border-l-gray-800 border-b-white border-r-white overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr>
+                  <th className={tableHeaderClass}>Order ID</th>
+                  <th className={tableHeaderClass}>Date & Time</th>
+                  <th className={tableHeaderClass}>Items</th>
+                  <th className={tableHeaderClass}>Total</th>
+                  <th className={tableHeaderClass}>Payment</th>
+                  <th className={tableHeaderClass}>Status</th>
+                  <th className={tableHeaderClass}>Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-300">
+                {filteredOrders.length === 0 ? (
+                  <tr>
+                    <td colSpan="7" className="p-4 text-center">
+                      No {activeCategory}s found.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredOrders.map((order) => (
+                    <tr key={order.id} className="hover:bg-blue-100">
+                      <td className="p-2 border-r border-gray-300 font-mono text-xs">{order.id}</td>
+                      <td className="p-2 border-r border-gray-300 text-xs">
+                        {new Date(order.date).toLocaleString()}
+                      </td>
+                      <td className="p-2 border-r border-gray-300 text-xs">
+                        <ul className="list-disc list-inside">
+                          {order.items.map((item, idx) => (
+                            <li key={idx}>
+                              {item.qty}x {item.title}
+                              {item.addons && item.addons.length > 0 && (
+                                <span className="text-gray-600">
+                                  {' '}
+                                  (+ {item.addons.map((a) => a.name).join(', ')})
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                      <td className="p-2 border-r border-gray-300 font-bold">
+                        ₱{order.total.toFixed(2)}
+                      </td>
+                      <td className="p-2 border-r border-gray-300 text-xs">
+                        {order.paymentMethod === 'GCash' ? (
+                          <div>
+                            <span className="font-bold text-blue-800">GCash (QR)</span>
+                            {order.gcashRef && (
+                              <div className="text-[11px] font-mono text-gray-600">
+                                Ref: {order.gcashRef}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span>Cash (Counter)</span>
+                        )}
+                      </td>
+                      <td className="p-2 border-r border-gray-300">
+                        <select
+                          value={order.status || 'New Order'}
+                          onChange={(e) => updateOrderStatus(order.id, e.target.value)}
+                          className={selectClass}
+                        >
+                          <option value="New Order">New Order</option>
+                          <option value="WIP">WIP</option>
+                          <option value="Completed">Completed</option>
+                        </select>
+                      </td>
+                      <td className="p-2">
+                        <div className="flex gap-1">
+                          {confirmDeleteId === order.id ? (
+                            <>
+                              <button
+                                onClick={() => deleteOrder(order.id)}
+                                className={buttonClass + ' text-red-700 font-bold'}
+                                title="Confirm Delete"
+                              >
+                                Sure?
+                              </button>
+                              <button
+                                onClick={() => setConfirmDeleteId(null)}
+                                className={buttonClass}
+                                title="Cancel"
+                              >
+                                No
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              onClick={() => setConfirmDeleteId(order.id)}
+                              className={buttonClass}
+                              title="Delete"
+                            >
+                              Del
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    }
+
+    function ManagerLogin({ onLogin }) {
+      const [password, setPassword] = useState('');
+      const [stayLoggedIn, setStayLoggedIn] = useState(true);
+      const [error, setError] = useState('');
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        const ok = onLogin(password, stayLoggedIn);
+        if (!ok) {
+          setError('Invalid password. Hint: use "admin"');
+        } else {
+          setError('');
+        }
+      };
+
+      const windowClass =
+        'max-w-sm mx-auto mt-12 bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 p-1 shadow-md text-black font-sans';
+      const inputClass =
+        'bg-white border-2 border-t-gray-800 border-l-gray-800 border-b-white border-r-white px-2 py-1 w-full focus:outline-none text-sm';
+      const buttonClass =
+        'bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 px-4 py-1 active:border-t-gray-800 active:border-l-gray-800 active:border-b-white active:border-r-white text-xs font-bold cursor-pointer';
+
+      return (
+        <div className={windowClass}>
+          <div className="bg-[#000080] text-white px-2 py-1 text-xs font-bold flex items-center justify-between">
+            <span>Manager.exe — Security Login</span>
+          </div>
+          <form onSubmit={handleSubmit} className="p-4 flex flex-col gap-3 text-sm">
+            <p className="text-xs text-gray-800">
+              Enter administrator password to access the Scookie.co Manager Workspace.
+            </p>
+            <div>
+              <label className="block text-xs font-bold mb-1">Password:</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password (admin)"
+                className={inputClass}
+                autoFocus
+              />
+            </div>
+            <label className="flex items-center gap-2 text-xs cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={stayLoggedIn}
+                onChange={(e) => setStayLoggedIn(e.target.checked)}
+              />
+              <span>Stay logged in on this device</span>
+            </label>
+            {error && <p className="text-xs text-red-700 font-bold">{error}</p>}
+            <div className="flex justify-end pt-1">
+              <button type="submit" className={buttonClass}>
+                OK
+              </button>
+            </div>
+          </form>
+        </div>
+      );
+    }
+
+    function AnalyticsTab({ orders, reviews }) {
+      const totalRevenue = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+      const totalOrders = orders.length;
+      const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+
+      const productCounts = {};
+      orders.forEach((order) => {
+        (order.items || []).forEach((item) => {
+          productCounts[item.title] = (productCounts[item.title] || 0) + item.qty;
+        });
+      });
+
+      const topProducts = Object.entries(productCounts).sort((a, b) => b[1] - a[1]);
+
+      const panelClass =
+        'bg-[#c0c0c0] border-2 border-t-white border-l-white border-b-gray-800 border-r-gray-800 p-3';
+      const insetClass =
+        'bg-white border-2 border-t-gray-800 border-l-gray-800 border-b-white border-r-white p-3';
+
+      return (
+        <div className="font-sans text-sm flex flex-col gap-4">
+          <h2 className="text-xl font-bold border-b border-gray-400 pb-2">Store Analytics</h2>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className={panelClass}>
+              <div className="text-xs text-gray-700 font-bold">Total Revenue</div>
+              <div className="text-xl font-mono font-bold mt-1">₱{totalRevenue.toFixed(2)}</div>
+            </div>
+            <div className={panelClass}>
+              <div className="text-xs text-gray-700 font-bold">Total Orders</div>
+              <div className="text-xl font-mono font-bold mt-1">{totalOrders}</div>
+            </div>
+            <div className={panelClass}>
+              <div className="text-xs text-gray-700 font-bold">Average Order</div>
+              <div className="text-xl font-mono font-bold mt-1">₱{avgOrderValue.toFixed(2)}</div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className={panelClass}>
+              <h3 className="font-bold text-xs uppercase mb-2">Top Selling Cookies</h3>
+              <div className={insetClass}>
+                {topProducts.length === 0 ? (
+                  <p className="text-xs text-gray-500">No sales data yet.</p>
+                ) : (
+                  <ul className="divide-y divide-gray-200 text-xs">
+                    {topProducts.map(([title, qty]) => (
+                      <li key={title} className="py-1.5 flex justify-between">
+                        <span>{title}</span>
+                        <span className="font-bold">{qty} sold</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+
+            <div className={panelClass}>
+              <h3 className="font-bold text-xs uppercase mb-2">Customer Feedback</h3>
+              <div className={insetClass + ' flex flex-col gap-2 max-h-72 overflow-y-auto'}>
+                {reviews.map((rev) => (
+                  <div
+                    key={rev.id}
+                    className="border-b border-gray-200 last:border-b-0 pb-1.5 last:pb-0 text-xs"
+                  >
+                    <div className="flex justify-between font-bold">
+                      <span>{rev.name}</span>
+                      <span className="flex items-center gap-0.5 text-amber-600">
+                        {Array.from({ length: rev.rating }).map((_, i) => (
+                          <Star key={i} size={11} fill="currentColor" />
+                        ))}
+                      </span>
+                    </div>
+                    {rev.productTitle && (
+                      <div className="text-[11px] font-bold text-[#000080] mt-0.5">
+                        Product: {rev.productTitle}
+                      </div>
+                    )}
+                    <p className="text-gray-700 mt-0.5">{rev.text}</p>
+                    {(rev.orderId || rev.orderSummary) && (
+                      <p className="text-[10px] text-gray-500 mt-0.5 font-mono">
+                        {rev.orderId ? `Order: ${rev.orderId}` : 'Order'}
+                        {rev.orderSummary ? ` (${rev.orderSummary})` : ''}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Mount Application
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
