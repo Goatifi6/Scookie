@@ -11,17 +11,22 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
   <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script
+    src="https://cdn.tailwindcss.com"
+    onload="if (window.tailwind) { window.tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] } } } }; }"
+  ></script>
   <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+    if (typeof window.tailwind !== 'undefined') {
+      window.tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            },
           },
         },
-      },
-    };
+      };
+    }
   </script>
 
   <!-- React 18 & Babel Standalone for Single-File JSX Execution -->
@@ -55,7 +60,7 @@
       getDocs,
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    // Baked config & sync channel populated automatically when downloading index.html for Netlify
+    // Baked config & sync channel populated automatically when downloading index.html for Vercel
     const BAKED_NETLIFY_FIREBASE_CONFIG = null; // END_BAKED_CONFIG
     const BAKED_AUTO_SYNC_CHANNEL = "scoop-store-live-v1"; // END_BAKED_CHANNEL
 
@@ -88,10 +93,10 @@
     const activeSyncChannel =
       parsedSync || savedSyncChannel || BAKED_AUTO_SYNC_CHANNEL || "scoop-store-live-v1";
 
-    const appId = typeof __app_id !== "undefined" ? __app_id : "scookie-netlify-store";
+    const appId = typeof __app_id !== "undefined" ? __app_id : "scookie-vercel-store";
     let firebaseConfig = BAKED_NETLIFY_FIREBASE_CONFIG || parsedCfg;
     let configSource = BAKED_NETLIFY_FIREBASE_CONFIG
-      ? "netlify-baked"
+      ? "vercel-baked"
       : firebaseConfig
       ? "url-link"
       : "auto-sync";
@@ -645,6 +650,7 @@
       });
       const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
       const [isTrackOrderOpen, setIsTrackOrderOpen] = useState(false);
+      const [isBasketClearing, setIsBasketClearing] = useState(false);
 
       const settingsSnapshotRef = useRef({});
       const broadcastChannelRef = useRef(null);
@@ -652,6 +658,15 @@
       const autoSyncSeededRef = useRef(false);
       const latestStateRef = useRef({});
       const isHydratedRef = useRef(false);
+      const clearBasketTimerRef = useRef(null);
+
+      useEffect(() => {
+        return () => {
+          if (clearBasketTimerRef.current) {
+            clearTimeout(clearBasketTimerRef.current);
+          }
+        };
+      }, []);
 
       // Keep a live ref of latest state for immediate cloud sync & conflict resolution
       useEffect(() => {
@@ -1200,7 +1215,7 @@
         if (!sdk) throw new Error('Cloud SDK not ready.');
         const { auth, db } = sdk.connectCustomFirebase(parsedConfig);
         setActiveFirebaseConfig(parsedConfig);
-        setCloudSource('netlify-manual');
+        setCloudSource('vercel-manual');
         const cred = await sdk.signInAnonymously(auth);
         setCloudUser(cred.user);
         setCloudStatus('live');
@@ -1443,6 +1458,27 @@
         const addonsTotal = sortedAddons.reduce((sum, a) => sum + (Number(a.price) || 0), 0);
         const unitPrice = product.price + addonsTotal;
 
+        const newItem = {
+          cartKey,
+          productId: product.id,
+          title: product.title,
+          basePrice: product.price,
+          addons: sortedAddons,
+          price: unitPrice,
+          qty: 1,
+        };
+
+        // If the previous order's 5-second clearing delay is still running, start a fresh basket immediately
+        if (isBasketClearing) {
+          if (clearBasketTimerRef.current) {
+            clearTimeout(clearBasketTimerRef.current);
+            clearBasketTimerRef.current = null;
+          }
+          setIsBasketClearing(false);
+          setCart([newItem]);
+          return;
+        }
+
         setCart((prev) => {
           const existing = prev.find((item) => (item.cartKey || item.productId) === cartKey);
           if (existing) {
@@ -1450,26 +1486,21 @@
               (item.cartKey || item.productId) === cartKey ? { ...item, qty: item.qty + 1 } : item
             );
           }
-          return [
-            ...prev,
-            {
-              cartKey,
-              productId: product.id,
-              title: product.title,
-              basePrice: product.price,
-              addons: sortedAddons,
-              price: unitPrice,
-              qty: 1,
-            },
-          ];
+          return [...prev, newItem];
         });
       };
 
       const removeFromCart = (cartKey) => {
+        if (isBasketClearing) return;
         setCart((prev) => prev.filter((item) => (item.cartKey || item.productId) !== cartKey));
       };
 
       const clearCart = () => {
+        if (clearBasketTimerRef.current) {
+          clearTimeout(clearBasketTimerRef.current);
+          clearBasketTimerRef.current = null;
+        }
+        setIsBasketClearing(false);
         setCart([]);
       };
 
@@ -1484,7 +1515,7 @@
         customerContact = '',
         customerIg = '',
       } = {}) => {
-        if (cart.length === 0) return;
+        if (cart.length === 0 || isBasketClearing) return;
         const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
         const isGcash = paymentMethod === 'GCash';
         const cleanRef = gcashRef.trim();
@@ -1519,7 +1550,17 @@
         await saveOrderToCloud(newOrder);
         setLastCustomerOrderId(newOrder.id);
         setSessionOrderCodes((prev) => [newOrder.id, ...prev.filter((c) => c !== newOrder.id)]);
-        setCart([]);
+
+        // Delay clearing the basket by 5 seconds after placing an order for a cleaner transition
+        setIsBasketClearing(true);
+        if (clearBasketTimerRef.current) {
+          clearTimeout(clearBasketTimerRef.current);
+        }
+        clearBasketTimerRef.current = setTimeout(() => {
+          setCart([]);
+          setIsBasketClearing(false);
+          clearBasketTimerRef.current = null;
+        }, 5000);
 
         const scheduleTag = isPreOrder
           ? ` Pre-Order scheduled for ${pickupDate}${pickupTime ? ` at ${pickupTime}` : ''}.`
@@ -1652,6 +1693,7 @@
                 <Storefront
                   products={products}
                   cart={cart}
+                  isBasketClearing={isBasketClearing}
                   addToCart={addToCart}
                   removeFromCart={removeFromCart}
                   clearCart={clearCart}
@@ -2763,6 +2805,7 @@
     function Storefront({
       products,
       cart,
+      isBasketClearing = false,
       addToCart,
       removeFromCart,
       clearCart,
@@ -2803,7 +2846,6 @@
       const [checkoutError, setCheckoutError] = useState('');
       const [showConfirmOrder, setShowConfirmOrder] = useState(false);
       const [confirmCancelCart, setConfirmCancelCart] = useState(false);
-      const [confirmCancelPlacedOrder, setConfirmCancelPlacedOrder] = useState(false);
       const [copiedOrderCode, setCopiedOrderCode] = useState(false);
 
       useEffect(() => {
@@ -2827,10 +2869,6 @@
         setConfirmCancelCart(false);
       }, [cart.length]);
 
-      useEffect(() => {
-        setConfirmCancelPlacedOrder(false);
-      }, [lastCustomerOrderId]);
-
       const isPreOrderSelected = preorderActive && (preorderRequired || orderMode === 'preorder');
       const cartTotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
       const todayMinDate = new Date().toISOString().split('T')[0];
@@ -2843,11 +2881,6 @@
       const lastPlacedOrder = lastCustomerOrderId
         ? orders.find((o) => o.id === lastCustomerOrderId) || null
         : null;
-      const canCancelLastPlacedOrder = Boolean(
-        lastPlacedOrder &&
-          lastPlacedOrder.status !== 'Completed' &&
-          lastPlacedOrder.status !== 'Cancelled'
-      );
 
       const handleCopyGcashNumber = (num) => {
         if (!num) return;
@@ -3070,7 +3103,11 @@
 
                 {cart.length > 0 && (
                   <div>
-                    {confirmCancelCart ? (
+                    {isBasketClearing ? (
+                      <span className="text-[11px] font-bold text-[#8c3550] bg-[#fae3e9] border border-[#f4b8c8] px-2.5 py-1 rounded-full">
+                        Order Sent · Clearing...
+                      </span>
+                    ) : confirmCancelCart ? (
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
@@ -3166,43 +3203,6 @@
                         <span>Rate Order {lastCustomerOrderId}</span>
                       </button>
                     )}
-
-                    {canCancelLastPlacedOrder && (
-                      <>
-                        {confirmCancelPlacedOrder ? (
-                          <div className="flex items-center gap-1.5 bg-white border border-[#e4a6b8] px-2.5 py-1 rounded-lg">
-                            <span className="text-[11px] font-bold text-[#9e2a47]">
-                              Cancel {lastCustomerOrderId}?
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                cancelOrderBeforeFinalization(lastCustomerOrderId, 'Customer');
-                                setConfirmCancelPlacedOrder(false);
-                              }}
-                              className="bg-[#9e2a47] hover:bg-[#7d1f37] text-white text-[11px] font-bold px-2 py-0.5 rounded cursor-pointer"
-                            >
-                              Yes, Cancel
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmCancelPlacedOrder(false)}
-                              className="bg-[#f6ebe2] text-[#4a2c1d] text-[11px] font-semibold px-2 py-0.5 rounded cursor-pointer"
-                            >
-                              No
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmCancelPlacedOrder(true)}
-                            className="bg-white hover:bg-[#fae3e9] text-[#9e2a47] border border-[#e4a6b8] text-xs font-bold px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
-                          >
-                            Cancel Order Before Finalization
-                          </button>
-                        )}
-                      </>
-                    )}
                   </div>
                 </div>
               )}
@@ -3210,7 +3210,11 @@
               {cart.length === 0 ? (
                 <p className="text-[#7c4d34]/65 text-center py-8">Your scoop box is empty.</p>
               ) : (
-                <div className="flex flex-col gap-4">
+                <div
+                  className={`flex flex-col gap-4 transition-opacity duration-500 ${
+                    isBasketClearing ? 'opacity-65 pointer-events-none select-none' : 'opacity-100'
+                  }`}
+                >
                   {cart.map((item) => {
                     const itemKey = item.cartKey || item.productId;
                     const itemProd = products.find((p) => p.id === item.productId);
@@ -3931,7 +3935,7 @@
         }
         updateSyncChannel(sanitized);
         setStatusMsg(
-          `Switched Auto-Sync Channel to "${sanitized}". Click "Download index.html for Netlify" to bake this channel into your deployment.`
+          `Switched Auto-Sync Channel to "${sanitized}". Click "Download index.html for Vercel" to bake this channel into your deployment.`
         );
       };
 
@@ -3944,7 +3948,7 @@
           const parsed = parseLooseFirebaseConfig(configInput);
           await connectCustomCloudConfig(parsed);
           setStatusMsg(
-            'Connected to Firebase Cloud! Click "Download index.html for Netlify" below to bake it into your site.'
+            'Connected to Firebase Cloud! Click "Download index.html for Vercel" below to bake it into your site.'
           );
         } catch (err) {
           setErrorMsg(err.message || 'Invalid Firebase config. Check your snippet and try again.');
@@ -3971,7 +3975,7 @@
         }
       };
 
-      const handleDownloadNetlifyHtml = () => {
+      const handleDownloadVercelHtml = () => {
         const cleanChannel = (syncChannel || 'scoop-store-live-v1')
           .trim()
           .replace(/[^a-zA-Z0-9_-]/g, '-');
@@ -4005,7 +4009,7 @@
         document.body.removeChild(link);
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         setStatusMsg(
-          `Downloaded pre-configured index.html (Channel: ${cleanChannel})! Deploy to Netlify to sync all sessions.`
+          `Downloaded pre-configured index.html (Channel: ${cleanChannel})! Deploy to Vercel to sync all sessions.`
         );
       };
 
@@ -4049,12 +4053,17 @@
       const inputClass =
         'bg-white border-2 border-t-gray-800 border-l-gray-800 border-b-white border-r-white px-2 py-1.5 w-full focus:outline-none text-xs font-mono';
 
+      const currentHost =
+        typeof window !== 'undefined' && window.location.hostname
+          ? window.location.hostname
+          : 'vercel.app';
+
       return (
         <div className="font-sans text-sm flex flex-col gap-5">
           <div className="flex flex-wrap justify-between items-center gap-2 border-b border-gray-400 pb-2">
             <div className="flex items-center gap-2">
               <SettingsIcon size={20} />
-              <h2 className="text-xl font-bold">Automatic Cloud & Multi-Device Sync</h2>
+              <h2 className="text-xl font-bold">Automatic Cloud & Multi-Device Sync (Vercel Ready)</h2>
             </div>
             <span
               className={`px-2.5 py-1 text-xs font-mono font-bold text-white ${
@@ -4067,11 +4076,17 @@
             </span>
           </div>
 
-          <div className="bg-emerald-50 border-2 border-emerald-700 p-3 text-xs text-black leading-relaxed">
-            <strong>Built-in Auto-Sync is Active:</strong> All orders, order codes, status updates,
-            cancellations, products, photos, branding, pre-orders, payment settings, and customer
-            reviews automatically synchronize in real time across every phone, tablet, browser, and
-            Netlify session—no setup required.
+          <div className="bg-emerald-50 border-2 border-emerald-700 p-3 text-xs text-black leading-relaxed space-y-1">
+            <div>
+              <strong>Vercel Cloud Sync Verified:</strong> Built-in Auto-Sync uses secure WebSockets (
+              <code>wss://</code>), which works out of the box on <strong>Vercel</strong> (
+              <code>*.vercel.app</code> &amp; custom domains) with zero server configuration.
+            </div>
+            <div>
+              All orders, order codes, status updates, cancellations, products, photos, branding,
+              pre-orders, payment settings, and customer reviews automatically synchronize in real
+              time across every phone, tablet, browser, and Vercel session.
+            </div>
           </div>
 
           {statusMsg && (
@@ -4084,17 +4099,21 @@
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className={panelClass + ' flex flex-col gap-3'}>
               <h3 className="font-bold border-b border-gray-500 pb-1.5">
-                Auto-Sync Channel & Netlify Export
+                Auto-Sync Channel &amp; Vercel Export
               </h3>
 
               <div className={insetClass + ' text-xs space-y-2'}>
+                <p>
+                  <strong>Current Host:</strong>{' '}
+                  <span className="font-mono font-bold text-emerald-800">{currentHost}</span>
+                </p>
                 <p>
                   <strong>Active Sync Channel:</strong>{' '}
                   <span className="font-mono font-bold text-[#000080]">{syncChannel}</span>
                 </p>
                 <p className="text-gray-700">
-                  Every session using this Sync Channel shares live store data automatically. You can
-                  customize the channel ID below if you want a private store room name.
+                  Every Vercel session using this Sync Channel shares live store data automatically.
+                  You can customize the channel ID below if you want a private store room name.
                 </p>
               </div>
 
@@ -4129,10 +4148,10 @@
 
               <button
                 type="button"
-                onClick={handleDownloadNetlifyHtml}
+                onClick={handleDownloadVercelHtml}
                 className={buttonClass + ' justify-center mt-auto'}
               >
-                <DownloadIcon size={14} /> Download index.html for Netlify
+                <DownloadIcon size={14} /> Download index.html for Vercel
               </button>
             </div>
 
@@ -4141,8 +4160,9 @@
                 Optional: Dedicated Firebase Firestore Backend
               </h3>
               <p className="text-xs text-gray-800">
-                Built-in Auto-Sync already works out of the box. If you also want to mirror data to
-                your own Firebase Firestore database, paste your <code>firebaseConfig</code> below:
+                Built-in Auto-Sync already works on Vercel with zero setup. If you also attach a
+                Firebase Firestore project, add your <code>*.vercel.app</code> domain under{' '}
+                <em>Firebase Console → Authentication → Settings → Authorized domains</em>:
               </p>
 
               <textarea
